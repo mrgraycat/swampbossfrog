@@ -1225,15 +1225,18 @@ export class HudScene extends Phaser.Scene {
     this.render(swamp, st, over, paused);
   }
 
-  // The bullfrog's line hangs under the map, its top clear of the map. When
-  // that would land on the controls, it sits to the map's left instead.
+  // The bullfrog's line hangs under its health bar, its top clear of the bar.
+  // When that would land on the controls, it sits to the map's left instead. With
+  // the map put away the bar has risen to the top of the panel, so the line goes
+  // with it to the top rather than staying down where the map was.
   placeBossLabel() {
     const s = this.chrome || 1;
+    const ui = this.ui || 1;
     const textH = 18 * s;
-    const below = this.mapY + this.mapSize + 8 * s;
+    const below = this.bossY + 10 * ui + 4 * s;
     const controlTop = this.overlay ? this.joyY - this.joyR - 6 : this.h - this.bandH - 6;
-    // Sideways the tip sits in the same band as a line hung under the map, so
-    // the line stays beside the map instead.
+    // Sideways the tip sits in the same band as a line hung under the bar, so
+    // the line stays beside the bar instead.
     if (this.overlay || below + textH > controlTop) {
       this.bossLv.setOrigin(1, 0.5).setPosition(this.mapX - 16 * s, this.mapY + 14 * s);
       return;
