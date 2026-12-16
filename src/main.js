@@ -1,5 +1,5 @@
 // Entry point: the Phaser game configuration. Gameplay lives in scenes under
-// src/scenes/. The portrait lock is installed here, after the game exists.
+// src/scenes/. The viewport fit is installed here, after the game exists.
 
 import { BootScene } from './scenes/BootScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
@@ -8,7 +8,7 @@ import { HudScene } from './scenes/HudScene.js';
 import { RecordsScene } from './scenes/RecordsScene.js';
 import { InstructionsScene } from './scenes/InstructionsScene.js';
 import { themeValue } from './theme.js';
-import { installPortraitLock } from './portrait.js';
+import { installScreenFit } from './screen.js';
 import { pixelRatio, installBackingStore } from './sharp.js';
 import { installAds } from './ads.js';
 
@@ -41,7 +41,11 @@ window.game = new Phaser.Game({
     // fixed resolution.
     // Scenes read this.scale.gameSize instead of hardcoding width and height.
     mode: Phaser.Scale.RESIZE,
-    autoCenter: Phaser.Scale.CENTER_BOTH
+    // The canvas is the size of the panel. Centering it with a margin uses the
+    // canvas size from before the resize, and that margin is still there after
+    // the canvas is given the new size, so a turn from portrait to landscape
+    // and back leaves the game in a corner. Nothing is offset.
+    autoCenter: Phaser.Scale.NO_CENTER
   },
 
   // Arcade physics is set up but idle: gravity is zero until a scene asks for
@@ -69,5 +73,5 @@ window.game = new Phaser.Game({
 // The panel is drawn at the screen's own density while it is still shown at the
 // panel's size, so the game lays out and the taps land exactly as they always
 // have: only the number of pixels behind them changed.
-installPortraitLock(window.game);
+installScreenFit(window.game);
 installBackingStore(window.game);
