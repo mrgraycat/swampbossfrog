@@ -1,6 +1,6 @@
 // The swamp: a free-roaming bog with the frog, its ground, scenery and creatures.
 // It reads the intent the controls write, and keeps the state the HUD shows.
-import { intent, isTouch, uiScale, bandHeight, onPauseButton } from '../intent.js';
+import { intent, isTouch, uiScale, bandHeight, onControl, onPauseButton } from '../intent.js';
 import { fitCamera } from '../sharp.js';
 import {
   TILE,
@@ -356,9 +356,13 @@ export class SwampScene extends Phaser.Scene {
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
-    this.cameras.main.startFollow(this.frog, true, 0.12, 0.12);
-
     this.layout(this.scale.gameSize);
+    // The follow eases toward the frog, and the view used for culling is only
+    // refreshed when the camera renders. Sit on the frog and refresh that view
+    // first, or the opening cull hides the ground under the frog.
+    this.cameras.main.centerOn(this.frog.x, this.frog.y);
+    this.cameras.main.startFollow(this.frog, true, 0.12, 0.12);
+    this.cameras.main.preRender();
     this.scale.on('resize', this.layout, this);
     this.input.on('pointerdown', this.onTap, this);
     this.input.on('pointermove', this.onDrag, this);
@@ -391,11 +395,9 @@ export class SwampScene extends Phaser.Scene {
   }
 
   layout({ width, height }) {
-    // The band at the foot is the panel's own size, the same one the HUD keeps
-    // its controls in, so the swamp is never seen under them. The camera draws
-    // that part of the panel at the screen's own density, so the world view is
-    // still about 560 px tall however many pixels are drawn with.
-    const viewH = height - (isTouch() ? bandHeight(width) : 0);
+    // Upright, the band at the foot is kept clear of the swamp. Sideways the
+    // controls float on the swamp, so the camera uses the whole panel.
+    const viewH = Math.max(1, height - (isTouch() ? bandHeight(width, height) : 0));
     const cam = this.cameras.main;
     fitCamera(cam, width, viewH, Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
   }
@@ -2084,10 +2086,10 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     if (!this.ready || st.paused || st.over) return;
     const { width, height } = this.scale.gameSize;
-    if (onPauseButton(p.x, p.y, width)) return;
-    const ui = uiScale(width);
+    if (onPauseButton(p.x, p.y, width, height)) return;
+    const ui = uiScale(width, height);
     if (Math.hypot(p.x - (width - 82 * ui), p.y - 36 * ui) < 30 * ui) return;
-    if (isTouch() && p.y > height - bandHeight(width)) return;
+    if (isTouch() && onControl(p.x, p.y, width, height)) return;
     this.aimId = p.id;
     this.aimHeld = true;
     this.aimAt(p);
