@@ -34,9 +34,17 @@ export function uiScale(width, height) {
 }
 
 // The band the touch controls sit in, at that size: the panel decides it, so
-// the controls and the screen the swamp is seen on always agree.
+// the controls and the screen the swamp is seen on always agree. On a short
+// screen the band gives way so a playfield remains. A portrait phone is tall
+// enough that the full band still fits, and an iPhone upright is unchanged.
 export function bandHeight(width, height) {
-  return Math.round(CONTROL_BAND * uiScale(width, height));
+  const ui = uiScale(width, height);
+  let band = Math.round(CONTROL_BAND * ui);
+  if (typeof height === 'number' && height > 0) {
+    const cap = Math.round(height * 0.42);
+    if (band > cap) band = Math.max(120, cap);
+  }
+  return band;
 }
 
 // The pause button sits in the top-right corner, shared by the HUD and the swamp.

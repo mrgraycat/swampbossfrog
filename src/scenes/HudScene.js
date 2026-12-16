@@ -1,6 +1,6 @@
 // The HUD: health, score, a minimap, the pause and run summary screens, and
 // the on-screen controls. Keys and touch both write the same intent.
-import { intent, isTouch, CONTROL_BAND, uiScale, onPauseButton } from '../intent.js';
+import { intent, isTouch, CONTROL_BAND, uiScale, bandHeight, onPauseButton } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
@@ -509,9 +509,16 @@ export class HudScene extends Phaser.Scene {
     // it has always had.
     const ui = uiScale(w, h);
     this.ui = ui;
-    const band = this.touch ? Math.round(CONTROL_BAND * ui) : 0;
+    const band = this.touch ? bandHeight(w, h) : 0;
     this.bandH = band;
-    this.mapSize = MAP * ui;
+    const play = Math.max(1, h - band);
+    // The readings and the map are drawn for a tall phone. A short one scales
+    // that cluster down so it stays above the controls. At full size the cluster
+    // wants about 230px, which every portrait phone here has to spare.
+    const chrome = Math.min(ui, play / 230);
+    this.chrome = chrome;
+    const pauseClear = 64 * ui + 4;
+    this.mapSize = Math.min(MAP * chrome, Math.max(52 * chrome, w - 240 * chrome));
     // The map is drawn again at the new size, since the swamp itself is the same
     // one it was: a tablet's map is the bigger for its bigger screen.
     this.mapTerrain = null;
@@ -520,31 +527,46 @@ export class HudScene extends Phaser.Scene {
     // and the health bar, the bug and the score, the day, the best and the lives
     // — so the corner reads straight down the screen instead of stepping in and
     // out of line.
-    const ink = 16 * ui;
-    this.heartIcon.setOrigin(0, 0.5).setPosition(ink, 26 * ui).setDisplaySize(20 * ui, 20 * ui);
-    this.bugIcon.setOrigin(0, 0.5).setPosition(ink, 58 * ui).setDisplaySize(20 * ui, 20 * ui);
-    this.score.setPosition(ink + 28 * ui, 58 * ui).setFontSize(`${Math.round(18 * ui)}px`);
-    this.phaseIcon.setOrigin(0, 0.5).setPosition(ink, 90 * ui).setDisplaySize(20 * ui, 20 * ui);
-    this.best.setPosition(ink, 122 * ui).setFontSize(`${Math.round(14 * ui)}px`);
-    this.chainText.setFontSize(`${Math.round(14 * ui)}px`);
-    this.lives.forEach((h, i) => {
-      h.setOrigin(0, 0.5)
-        .setPosition(ink + i * 22 * ui, 146 * ui)
-        .setDisplaySize(18 * ui, 18 * ui);
+    const ink = 16 * chrome;
+    this.heartIcon.setOrigin(0, 0.5).setPosition(ink, 26 * chrome).setDisplaySize(20 * chrome, 20 * chrome);
+    this.bugIcon.setOrigin(0, 0.5).setPosition(ink, 58 * chrome).setDisplaySize(20 * chrome, 20 * chrome);
+    this.score.setPosition(ink + 28 * chrome, 58 * chrome).setFontSize(`${Math.round(18 * chrome)}px`);
+    this.phaseIcon.setOrigin(0, 0.5).setPosition(ink, 90 * chrome).setDisplaySize(20 * chrome, 20 * chrome);
+    this.best.setPosition(ink, 122 * chrome).setFontSize(`${Math.round(14 * chrome)}px`);
+    this.chainText.setFontSize(`${Math.round(14 * chrome)}px`);
+    this.lives.forEach((heart, i) => {
+      heart
+        .setOrigin(0, 0.5)
+        .setPosition(ink + i * 22 * chrome, 146 * chrome)
+        .setDisplaySize(18 * chrome, 18 * chrome);
     });
-    this.mapX = w - 16 * ui - this.mapSize;
-    this.mapY = 72 * ui;
+    this.mapX = w - 16 * chrome - this.mapSize;
+    this.mapY = Math.max(72 * chrome, pauseClear);
+    // The health bar stays left of the map. On a narrow phone it shortens
+    // instead of running under the map; on a normal phone it stays 180.
+    const barX = 44 * chrome;
+    let barW = HEALTH_W * chrome;
+    if (barX + barW > this.mapX - 8) barW = Math.max(64 * chrome, this.mapX - 8 - barX);
+    this.barX = barX;
+    this.barW = barW;
     // With the map put away, the bullfrog's bar rises to the top of the panel,
     // in the corner the map had, rather than hanging in the middle of the view.
     // It keeps below the pause and sound buttons, so it reaches over neither.
-    this.bossY = this.lite ? 64 * ui : this.mapY + this.mapSize + 10 * ui;
+    this.bossY = this.lite ? 64 * chrome : this.mapY + this.mapSize + 10 * chrome;
     this.bossLv
-      .setPosition(this.mapX - 6 * ui, this.bossY + 5 * ui)
-      .setFontSize(`${Math.round(14 * ui)}px`);
-    this.tip
-      .setPosition(w / 2, h - band - 46 * ui)
-      .setFontSize(`${Math.max(12, Math.round(12.5 * ui))}px`)
-      .setWordWrapWidth(Math.min(w - 40, 340 * ui));
+      .setPosition(this.mapX - 6 * ui, this.bossY + 5 * chrome)
+      .setFontSize(`${Math.round(14 * chrome)}px`);
+    const tipY = h - band - 46 * ui;
+    // On a short playfield the countdown sits just left of the map, so the
+    // tip keeps to the left of that line instead of running through it.
+    if (play < 280) {
+      const countdownLeft = this.mapX - 148 * chrome;
+      const room = Math.max(96, countdownLeft - 20);
+      this.tip.setWordWrapWidth(room).setPosition(16 + room / 2, tipY);
+    } else {
+      this.tip.setWordWrapWidth(Math.min(w - 40, 340 * ui)).setPosition(w / 2, tipY);
+    }
+    this.tip.setFontSize(`${Math.max(11, Math.round(12.5 * Math.min(ui, chrome + 0.15)))}px`);
     // The flashed line sits over the middle of the swamp, above the controls and
     // clear of the tip and of the guided first run's lesson, which is at the foot.
     this.flashText
@@ -566,10 +588,13 @@ export class HudScene extends Phaser.Scene {
     // in from the screen's edge by the same margin.
     const half = band / 2;
     // The margin the controls keep from the sides of the screen, which is wider
-    // on a tablet, where a thumb rests further in.
+    // on a tablet, where a thumb rests further in. A short band uses a slightly
+    // smaller control so the pad and the buttons still sit inside it.
+    const ctrl = Math.min(ui, band / CONTROL_BAND);
     const edge = ui > 1 ? 24 : 14;
-    this.btnR = Phaser.Math.Clamp(Math.min(CONTROL_BAND * 0.19, w * 0.085), 20, 34) * ui;
-    const gap = Math.max(10 * ui, this.btnR * 0.5);
+    this.btnR = Phaser.Math.Clamp(Math.min(CONTROL_BAND * 0.19, w * 0.085), 18, 34) * ctrl;
+    this.btnR = Math.min(this.btnR, band * 0.3);
+    const gap = Math.max(8 * ctrl, this.btnR * 0.45);
     this.joyY = h - half;
     this.tongueY = h - half;
     this.hopY = h - half;
@@ -579,8 +604,8 @@ export class HudScene extends Phaser.Scene {
     this.hopX = rightX - this.btnR * 2 - gap;
     this.diveX = rightX - (this.btnR * 2 + gap) * 2;
     this.joyR = Math.max(
-      24 * ui,
-      Math.min(52 * ui, band * 0.3, (this.diveX - this.btnR - 26 * ui) / 2)
+      22 * ctrl,
+      Math.min(52 * ctrl, band * 0.34, (this.diveX - this.btnR - 20 * ctrl) / 2)
     );
     this.joyX = edge + this.joyR;
     this.tongueIcon
@@ -616,53 +641,59 @@ export class HudScene extends Phaser.Scene {
     // The column of the card, measured from its top: the title, the gem chip,
     // the challenge, the rows to buy, the hint, and the screen setting at the
     // foot. Every part sits inside the card, and the card is sized from them.
-    const need = 500;
-    // The card never reaches the top row of the HUD: the pause and the sound sit
-    // in the top-right corner, and the card's own way out sits at its top-right,
-    // so the card starts below them and its column shrinks to fit under that,
-    // however short the screen is.
-    const TOP = 72;
+    // A short screen uses a tighter column so the same parts stay on the panel
+    // at a size that can still be read. A tall phone keeps the original column.
+    const dense = h < 560;
+    const need = dense ? 430 : 500;
+    const TOP = dense ? 52 : 72;
+    const spec = dense
+      ? { title: 24, gem: 58, rule: 36, gemChip: 41, goalH: 84, goalL: 106, section: 134, row0: 156, row1: 300, sub: 328, view: 364, viewH: 32 }
+      : { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 124, goalL: 152, section: 210, row0: 238, row1: 384, sub: 416, view: 448, viewH: 34 };
+    this.menuSpec = spec;
     // The card fills what the panel can give it, at the panel's own size: a
     // tablet's card is the bigger for its bigger screen, and a phone's is exactly
-    // what it has always been.
-    const k = Phaser.Math.Clamp((area - TOP - 8) / need, 0.62, this.ui || 1);
+    // what it has always been. On a short screen it may cover the control band,
+    // which is not used while the game is paused, so the card stays on screen.
+    const raw = (area - TOP - 8) / need;
+    const fit = (h - TOP - 8) / need;
+    const k = Phaser.Math.Clamp(Math.max(raw, Math.min(fit, this.ui || 1)), 0.42, this.ui || 1);
     const bh = need * k;
     const top = Math.max(TOP, area / 2 - bh / 2);
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
-    this.msgTitle.setPosition(cx, top + 32 * k).setFontSize(`${Math.round(30 * k)}px`);
+    this.msgTitle.setPosition(cx, top + spec.title * k).setFontSize(`${Math.round(30 * k)}px`);
     // The card's two ends: how to play and the restart side by side at its left,
     // and the way out of the menu alone at its right, which no tap of a restart
     // can reach by mistake.
-    this.helpBtn = { x: cx - bw / 2 + 30 * k, y: top + 32 * k, r: 17 * k };
+    this.helpBtn = { x: cx - bw / 2 + 30 * k, y: top + spec.title * k, r: 17 * k };
     this.helpIcon.setPosition(this.helpBtn.x, this.helpBtn.y).setDisplaySize(19 * k, 19 * k);
-    this.restartBtn = { x: cx - bw / 2 + 72 * k, y: top + 32 * k, r: 17 * k };
+    this.restartBtn = { x: cx - bw / 2 + 72 * k, y: top + spec.title * k, r: 17 * k };
     this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(19 * k, 19 * k);
-    this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + 32 * k, r: 17 * k };
+    this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + spec.title * k, r: 17 * k };
     this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(17 * k, 17 * k);
-    this.homeBtn = { x: cx + bw / 2 - 72 * k, y: top + 32 * k, r: 17 * k };
+    this.homeBtn = { x: cx + bw / 2 - 72 * k, y: top + spec.title * k, r: 17 * k };
     this.homeIcon.setPosition(this.homeBtn.x, this.homeBtn.y).setDisplaySize(18 * k, 18 * k);
-    this.gemIcon.setPosition(cx - 40 * k, top + 93 * k).setDisplaySize(18 * k, 18 * k);
-    this.gemLine.setPosition(cx - 22 * k, top + 93 * k).setFontSize(`${Math.round(16 * k)}px`);
+    this.gemIcon.setPosition(cx - 40 * k, top + spec.gem * k).setDisplaySize(18 * k, 18 * k);
+    this.gemLine.setPosition(cx - 22 * k, top + spec.gem * k).setFontSize(`${Math.round(16 * k)}px`);
     // The challenge of this swamp, under the gem count: what it asks for and what
     // it pays, kept here rather than on the playfield.
     this.goalHead
-      .setPosition(cx, top + 124 * k)
+      .setPosition(cx, top + spec.goalH * k)
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.goalLine
-      .setPosition(cx, top + 152 * k)
+      .setPosition(cx, top + spec.goalL * k)
       .setFontSize(`${Math.round(14 * k)}px`)
       .setWordWrapWidth(bw - 48 * k);
     this.section
-      .setPosition(cx, top + 210 * k)
+      .setPosition(cx, top + spec.section * k)
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.pipX = cx + 10 * k;
     // The rows fill the card between the challenge and the hint at its foot, so
     // they always fit however short the screen is.
-    const first = top + 238 * k;
-    const last = top + 384 * k;
+    const first = top + spec.row0 * k;
+    const last = top + spec.row1 * k;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
     this.rows.forEach((row, i) => {
       row.y = first + i * this.rowGap;
@@ -670,14 +701,14 @@ export class HudScene extends Phaser.Scene {
       row.cost.setPosition(this.menuBox.x + bw - 22 * k, row.y).setFontSize(`${Math.round(14 * k)}px`);
     });
     this.msgSub
-      .setPosition(cx, top + 416 * k)
+      .setPosition(cx, top + spec.sub * k)
       .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
     // The screen setting, at the card's foot: all of the readings, or only the
     // health bars, so the player can give the swamp more of the screen.
     const vw = Math.min(246 * k, bw - 40);
-    const vh = 34 * k;
-    this.viewBtn = { x: cx - vw / 2, y: top + 448 * k, w: vw, h: vh };
+    const vh = spec.viewH * k;
+    this.viewBtn = { x: cx - vw / 2, y: top + spec.view * k, w: vw, h: vh };
     this.viewIcon
       .setPosition(this.viewBtn.x + 22 * k, this.viewBtn.y + vh / 2)
       .setDisplaySize(16 * k, 16 * k);
@@ -688,7 +719,9 @@ export class HudScene extends Phaser.Scene {
     // The card that asks before the run is started again, over the pause card.
     const cbw = Math.min(w - 48, 320);
     const cbh = 220 * k;
-    const ctop = area / 2 - cbh / 2;
+    let ctop = area / 2 - cbh / 2;
+    if (ctop < 8) ctop = 8;
+    if (ctop + cbh > h - 8) ctop = Math.max(8, h - 8 - cbh);
     this.confirmBox = { x: cx - cbw / 2, y: ctop, w: cbw, h: cbh };
     this.confirmTitle.setPosition(cx, ctop + 44 * k).setFontSize(`${Math.round(26 * k)}px`);
     this.confirmSub
@@ -726,14 +759,16 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(2, 0x9fe3a0, 0.45);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
     g.lineStyle(2, 0xf2c230, 0.32);
-    g.lineBetween(b.x + 24 * k, b.y + 60 * k, b.x + b.w - 24 * k, b.y + 60 * k);
+    const rule = (this.menuSpec && this.menuSpec.rule) || 60;
+    const chip = (this.menuSpec && this.menuSpec.gemChip) || 76;
+    g.lineBetween(b.x + 24 * k, b.y + rule * k, b.x + b.w - 24 * k, b.y + rule * k);
     // The gem chip.
     const cw = 118 * k;
     const ch = 34 * k;
     g.fillStyle(0x0b1a10, 0.8);
-    g.fillRoundedRect(cx - cw / 2, b.y + 76 * k, cw, ch, ch / 2);
+    g.fillRoundedRect(cx - cw / 2, b.y + chip * k, cw, ch, ch / 2);
     g.lineStyle(1.5, 0x7ef0c0, 0.45);
-    g.strokeRoundedRect(cx - cw / 2, b.y + 76 * k, cw, ch, ch / 2);
+    g.strokeRoundedRect(cx - cw / 2, b.y + chip * k, cw, ch, ch / 2);
     // A card per upgrade row, sized to the gap between rows.
     const rh = Math.min(46, (this.rowGap || 46) - 6 * k);
     for (const row of this.rows) {
@@ -830,9 +865,15 @@ export class HudScene extends Phaser.Scene {
     // The column is as wide as the panel can take: a tablet's summary is the
     // bigger for the bigger screen, and a phone's is exactly as it was.
     const ui = this.ui || 1;
-    const k = Phaser.Math.Clamp(Math.min(room / need, (w / 380) * ui), 0.4, 1.15 * ui);
-    this.sumK = k;
+    let k = Phaser.Math.Clamp(Math.min(room / need, (w / 380) * ui), 0.4, 1.15 * ui);
     let y = Math.max(TOP, area / 2 - (need * k) / 2);
+    // A short panel cannot keep the summary above the band and on the screen
+    // at the usual scale, so the column shrinks until its foot is on the panel.
+    if (y + need * k > h - 8) {
+      k = Math.max(0.32, (h - 8 - TOP) / need);
+      y = TOP;
+    }
+    this.sumK = k;
     const slot = {};
     for (const [key, hgt, gap] of parts) {
       slot[key] = { top: y, mid: y + (hgt * k) / 2, h: hgt * k };
@@ -1037,6 +1078,21 @@ export class HudScene extends Phaser.Scene {
     this.render(swamp, st, over, paused);
   }
 
+  // The bullfrog's line is right-aligned at (x, y). When that spot has fallen
+  // into the control band, the line moves to the left of the map so it stays
+  // in the playfield and off the map.
+  placeBossLabel(x, y) {
+    const bandTop = (this.h || 0) - (this.bandH || 0);
+    // A short playfield has no spare row under the map, so the line sits to
+    // the map's left instead of across its bottom or the control band.
+    if (bandTop < 280 || y > bandTop - 16) {
+      const s = this.chrome || 1;
+      this.bossLv.setOrigin(1, 0.5).setPosition(this.mapX - 18 * s, this.mapY + this.mapSize * 0.62);
+      return;
+    }
+    this.bossLv.setPosition(x, y);
+  }
+
   render(swamp, st, over, paused) {
     // In the spare screen the player asked for, only the health bars stand: the
     // frog's, its breath and the bullfrog's, with the controls. Everything else
@@ -1060,10 +1116,11 @@ export class HudScene extends Phaser.Scene {
       // The bar starts where the score's number does, on the line below the
       // heart: the heart and the bug are the same size and the same gap from
       // their words, so the two rows read down one edge.
-      const barX = 44 * ui;
-      const barY = 18 * ui;
-      const barH = 16 * ui;
-      const barW = HEALTH_W * ui;
+      const chrome = this.chrome || ui;
+      const barX = this.barX != null ? this.barX : 44 * chrome;
+      const barY = 18 * chrome;
+      const barH = 16 * chrome;
+      const barW = this.barW != null ? this.barW : HEALTH_W * chrome;
       const max = st.maxHealth || 100;
       const health = Phaser.Math.Clamp(st.health / max, 0, 1);
       this.bars.fillStyle(0x0b1a10, 0.6);
@@ -1098,12 +1155,14 @@ export class HudScene extends Phaser.Scene {
       // Its level stays beside the bar even when the map is put away: the level
       // is the fight, and the map is only the swamp around it.
       this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
-      this.bossLv.setPosition(this.mapX - 6 * ui, this.bossY + 5 * ui);
+      this.placeBossLabel(this.mapX - 6 * ui, this.bossY + 5 * (this.chrome || ui));
     } else if (st && !over) {
       // While it is away, the time until the next level starts, so the frog knows
-      // how long it has to regain its health.
-      this.bossLv.setText(`Next level in ${Math.ceil(swamp.bossTimer)}s`).setVisible(true);
-      this.bossLv.setPosition(this.mapX + this.mapSize, this.bossY + 5 * ui);
+      // how long it has to regain its health. On a tall phone it sits under the
+      // map; on a short one that would land in the controls, so it sits beside
+      // the map instead and does not cover it.
+      this.bossLv.setText(`Next level in ${Math.ceil(swamp.bossTimer)}s`).setVisible(!paused);
+      if (!paused) this.placeBossLabel(this.mapX + this.mapSize, this.bossY + 5 * (this.chrome || ui));
     } else {
       this.bossLv.setVisible(false);
     }
