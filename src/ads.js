@@ -83,8 +83,7 @@ export function rewardGranted(status) {
   return status !== 'dismissed';
 }
 
-// True while a mock or real ad is on screen. The portrait lock consults this
-// so turning the phone upright does not resume the game underneath the ad.
+// True while a mock or real ad is on screen.
 export function adShowing() {
   return holds > 0;
 }
@@ -141,6 +140,8 @@ export function installAds() {
 // the call is not available, so a reward can fall back and a new run can start.
 export function placeAd(fields) {
   return new Promise((resolve) => {
+    // A landscape viewport skips the placement. The game keeps playing; ads are
+    // not turned on by this, and PUBLISHER_ID empty still loads nothing.
     if (!adsEnabled() || typeof window === 'undefined' || typeof window.adBreak !== 'function' || landscape()) {
       resolve({ breakStatus: 'other' });
       return;

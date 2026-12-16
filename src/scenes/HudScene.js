@@ -507,7 +507,7 @@ export class HudScene extends Phaser.Scene {
     // The panel's own size for the controls and the readings: a tablet gets a
     // bigger pad, bigger buttons and bigger words, and a phone gets exactly what
     // it has always had.
-    const ui = uiScale(w);
+    const ui = uiScale(w, h);
     this.ui = ui;
     const band = this.touch ? Math.round(CONTROL_BAND * ui) : 0;
     this.bandH = band;
@@ -1647,7 +1647,7 @@ export class HudScene extends Phaser.Scene {
   onDown(p) {
     const swamp = this.scene.get('Swamp');
     if (!swamp.ready) return;
-    if (onPauseButton(p.x, p.y, this.scale.gameSize.width)) {
+    if (onPauseButton(p.x, p.y, this.scale.gameSize.width, this.scale.gameSize.height)) {
       this.togglePause();
       return;
     }
@@ -1847,7 +1847,7 @@ export class HudScene extends Phaser.Scene {
     this.joy = { x: dx * k, y: dy * k };
   }
 
-  // Drop a held stick, dive, hop, or tongue. The portrait cover takes the finger
+  // Drop a held stick, dive, hop, or tongue. Turning the phone takes the finger
   // away, and a pointer-up can be lost while the loop is paused.
   releasePointers() {
     this.joy = { x: 0, y: 0 };

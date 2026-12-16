@@ -50,6 +50,10 @@ export function installBackingStore(game) {
     }
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
+    // A resize can leave a centering margin from the previous canvas size.
+    // The canvas is the panel, so that margin is always cleared.
+    canvas.style.marginLeft = '0px';
+    canvas.style.marginTop = '0px';
     game.scale.baseSize.setSize(w, h);
     game.scale.updateBounds();
   };

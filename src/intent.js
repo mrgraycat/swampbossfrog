@@ -23,20 +23,24 @@ export const CONTROL_BAND = 190;
 
 // The size of the controls and of the readings the panel asks for: a tablet is
 // wide enough for a pad and buttons a thumb can find at arm's length, and a
-// phone's are exactly the size they have always been. Never smaller than 1, so
-// nothing is shrunk, and never more than 1.6, so nothing is grown past a tablet.
-export function uiScale(width) {
-  return width >= 600 ? Math.min(1.6, width / 450) : 1;
+// phone's are exactly the size they have always been. A phone turned sideways
+// is still that phone: the shorter side decides, so the controls do not grow
+// to a tablet's just because the screen is wide. Upright, the width decides,
+// as it always has. Never smaller than 1, so nothing is shrunk, and never more
+// than 1.6, so nothing is grown past a tablet.
+export function uiScale(width, height) {
+  const basis = typeof height === 'number' && height > 0 && height < width ? height : width;
+  return basis >= 600 ? Math.min(1.6, basis / 450) : 1;
 }
 
-// The band the touch controls sit in, at that size: the panel's width decides it,
-// so the controls and the screen the swamp is seen on always agree.
-export function bandHeight(width) {
-  return Math.round(CONTROL_BAND * uiScale(width));
+// The band the touch controls sit in, at that size: the panel decides it, so
+// the controls and the screen the swamp is seen on always agree.
+export function bandHeight(width, height) {
+  return Math.round(CONTROL_BAND * uiScale(width, height));
 }
 
 // The pause button sits in the top-right corner, shared by the HUD and the swamp.
-export function onPauseButton(x, y, width) {
-  const ui = uiScale(width);
+export function onPauseButton(x, y, width, height) {
+  const ui = uiScale(width, height);
   return Math.hypot(x - (width - 36 * ui), y - 36 * ui) < 28 * ui;
 }

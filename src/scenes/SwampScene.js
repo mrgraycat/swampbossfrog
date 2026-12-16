@@ -399,7 +399,7 @@ export class SwampScene extends Phaser.Scene {
     // its controls in, so the swamp is never seen under them. The camera draws
     // that part of the panel at the screen's own density, so the world view is
     // still about 560 px tall however many pixels are drawn with.
-    const viewH = height - (isTouch() ? bandHeight(width) : 0);
+    const viewH = Math.max(1, height - (isTouch() ? bandHeight(width, height) : 0));
     const cam = this.cameras.main;
     fitCamera(cam, width, viewH, Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
   }
@@ -2075,10 +2075,10 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     if (!this.ready || st.paused || st.over) return;
     const { width, height } = this.scale.gameSize;
-    if (onPauseButton(p.x, p.y, width)) return;
-    const ui = uiScale(width);
+    if (onPauseButton(p.x, p.y, width, height)) return;
+    const ui = uiScale(width, height);
     if (Math.hypot(p.x - (width - 82 * ui), p.y - 36 * ui) < 30 * ui) return;
-    if (isTouch() && p.y > height - bandHeight(width)) return;
+    if (isTouch() && p.y > height - bandHeight(width, height)) return;
     this.aimId = p.id;
     this.aimHeld = true;
     this.aimAt(p);
