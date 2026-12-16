@@ -6,6 +6,7 @@
 // resumes the same moment.
 
 import { intent } from './intent.js';
+import { adShowing } from './ads.js';
 
 export function installPortraitLock(game) {
   const query = window.matchMedia('(orientation: landscape)');
@@ -35,8 +36,14 @@ export function installPortraitLock(game) {
     if (query.matches) {
       if (held) return;
       release();
-      game.pause();
+      // An ad already paused the loop. Pausing again is harmless, but resuming
+      // from this lock must not uncover the game while that ad is still up.
+      if (!adShowing()) game.pause();
       held = true;
+      return;
+    }
+    if (adShowing()) {
+      held = false;
       return;
     }
     if (!held) return;
