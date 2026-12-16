@@ -1,2 +1,3 @@
-# swampbossfrog
-Swamp Boss Frog: a free skill game for everyone. swampbossfrog.com
+# Swamp Boss Frog
+
+A free skill game for everyone. Play at https://swampbossfrog.com/
