@@ -1,6 +1,6 @@
 // The HUD: health, score, a minimap, the pause and run summary screens, and
 // the on-screen controls. Keys and touch both write the same intent.
-import { intent, isTouch, CONTROL_BAND, uiScale, bandHeight, onPauseButton } from '../intent.js';
+import { intent, isTouch, uiScale, controlLayout, onControl, onPauseButton } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
@@ -55,7 +55,7 @@ export class HudScene extends Phaser.Scene {
     // The panel's own size for the controls and the readings, and the band it
     // keeps at the foot: the layout sets all three for the panel in hand.
     this.ui = 1;
-    this.bandH = this.touch ? CONTROL_BAND : 0;
+    this.bandH = 0;
     this.mapSize = MAP;
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
@@ -509,8 +509,10 @@ export class HudScene extends Phaser.Scene {
     // it has always had.
     const ui = uiScale(w, h);
     this.ui = ui;
-    const band = this.touch ? bandHeight(w, h) : 0;
+    const controls = this.touch ? controlLayout(w, h) : null;
+    const band = controls ? controls.band : 0;
     this.bandH = band;
+    this.overlay = !!(controls && controls.overlay);
     const play = Math.max(1, h - band);
     // The readings and the map are drawn for a tall phone. A short one scales
     // that cluster down so it stays above the controls. At full size the cluster
@@ -556,10 +558,15 @@ export class HudScene extends Phaser.Scene {
     this.bossLv
       .setPosition(this.mapX - 6 * ui, this.bossY + 5 * chrome)
       .setFontSize(`${Math.round(14 * chrome)}px`);
-    const tipY = h - band - 46 * ui;
-    // On a short playfield the countdown sits just left of the map, so the
-    // tip keeps to the left of that line instead of running through it.
-    if (play < 280) {
+    const tipY = controls && controls.overlay ? controls.joyY - controls.joyR - 36 * ui : h - band - 46 * ui;
+    if (controls && controls.overlay) {
+      const left = controls.joyX + controls.joyR + 12;
+      // The countdown sits just left of the map, so the tip stops before it.
+      const countdownLeft = this.mapX - 190 * chrome;
+      const right = Math.min(controls.diveX - controls.btnR - 12, countdownLeft - 8);
+      const room = Math.max(96, right - left);
+      this.tip.setWordWrapWidth(room).setPosition(left + room / 2, tipY);
+    } else if (play < 280) {
       const countdownLeft = this.mapX - 148 * chrome;
       const room = Math.max(96, countdownLeft - 20);
       this.tip.setWordWrapWidth(room).setPosition(16 + room / 2, tipY);
@@ -582,32 +589,31 @@ export class HudScene extends Phaser.Scene {
     this.soundX = w - 82 * ui;
     this.soundY = 36 * ui;
     this.soundIcon.setPosition(this.soundX, this.soundY).setDisplaySize(22 * ui, 22 * ui);
-    // The band's controls: the pad on the left, and the lash, the hop and the
-    // dive in a row on the right. They are sized to the band and spaced so no
-    // two of them ever touch, none reaches over the playfield, and each is kept
-    // in from the screen's edge by the same margin.
-    const half = band / 2;
-    // The margin the controls keep from the sides of the screen, which is wider
-    // on a tablet, where a thumb rests further in. A short band uses a slightly
-    // smaller control so the pad and the buttons still sit inside it.
-    const ctrl = Math.min(ui, band / CONTROL_BAND);
-    const edge = ui > 1 ? 24 : 14;
-    this.btnR = Phaser.Math.Clamp(Math.min(CONTROL_BAND * 0.19, w * 0.085), 18, 34) * ctrl;
-    this.btnR = Math.min(this.btnR, band * 0.3);
-    const gap = Math.max(8 * ctrl, this.btnR * 0.45);
-    this.joyY = h - half;
-    this.tongueY = h - half;
-    this.hopY = h - half;
-    this.diveY = h - half;
-    const rightX = w - edge - this.btnR;
-    this.tongueX = rightX;
-    this.hopX = rightX - this.btnR * 2 - gap;
-    this.diveX = rightX - (this.btnR * 2 + gap) * 2;
-    this.joyR = Math.max(
-      22 * ctrl,
-      Math.min(52 * ctrl, band * 0.34, (this.diveX - this.btnR - 20 * ctrl) / 2)
-    );
-    this.joyX = edge + this.joyR;
+    // The pad on the left and the lash, hop and dive on the right. Upright they
+    // sit in the band. Sideways they float in the lower corners so the swamp
+    // keeps the middle of the screen.
+    const c = controls || {
+      btnR: 32,
+      joyR: 48,
+      joyX: 60,
+      joyY: h - 95,
+      tongueX: w - 40,
+      hopX: w - 110,
+      diveX: w - 180,
+      tongueY: h - 95,
+      hopY: h - 95,
+      diveY: h - 95
+    };
+    this.btnR = c.btnR;
+    this.joyR = c.joyR;
+    this.joyX = c.joyX;
+    this.joyY = c.joyY;
+    this.tongueX = c.tongueX;
+    this.tongueY = c.tongueY;
+    this.hopX = c.hopX;
+    this.hopY = c.hopY;
+    this.diveX = c.diveX;
+    this.diveY = c.diveY;
     this.tongueIcon
       .setPosition(this.tongueX, this.tongueY)
       .setDisplaySize(this.btnR * 0.9, this.btnR * 0.9);
@@ -616,6 +622,7 @@ export class HudScene extends Phaser.Scene {
     this.band.setPosition(0, h - band);
     this.band.width = w;
     this.band.height = band;
+    this.band.setVisible(band > 0);
     this.dim.width = w;
     this.dim.height = h;
     this.w = w;
@@ -625,6 +632,110 @@ export class HudScene extends Phaser.Scene {
     // The question's words are sized from the card that holds them, so a screen
     // measured again makes them again.
     this.confirmLabel = null;
+  }
+
+  // A short panel stacks the pause card in order. Each part is given its own
+  // band, and the next part starts after that band, so nothing can overlap.
+  placeStacked(cx, bw) {
+    const { w, h } = this;
+    const rows = this.rows.length;
+    const ideal = [32, 8, 28, 8, 46, 8, 16, 6, rows * 24 + (rows - 1) * 4, 12, 44, 8, 30];
+    const need = ideal.reduce((n, v) => n + v, 0);
+    const margin = 8;
+    const k = Math.min(1, Math.max(0.55, (h - margin * 2) / need));
+    const s = (n) => n * k;
+    let y = Math.max(margin, (h - need * k) / 2);
+    const cardTop = y;
+    const titleY = y + s(32) / 2;
+    y += s(32) + s(8);
+    const gemY = y + s(28) / 2;
+    y += s(28) + s(8);
+    const goalHeadY = y + s(14);
+    const goalLineY = y + s(32);
+    y += s(46) + s(8);
+    const sectionY = y + s(16) / 2;
+    y += s(16) + s(6);
+    const rowH = s(24);
+    const rowGap = rowH + s(4);
+    this.rowH = rowH - 2;
+    this.rowGap = rowGap;
+    this.rowHit = rowH / 2;
+    this.rows.forEach((row, i) => {
+      row.y = y + rowH / 2 + i * rowGap;
+      row.label.setPosition(cx - bw / 2 + 16, row.y).setFontSize(`${Math.max(11, Math.round(15 * k))}px`);
+      row.cost.setPosition(cx + bw / 2 - 16, row.y).setFontSize(`${Math.max(10, Math.round(13 * k))}px`);
+    });
+    y += rows * rowGap - s(4) + s(12);
+    const subY = y + s(44) / 2;
+    y += s(44) + s(8);
+    const viewH = s(30);
+    const viewY = y;
+    y += viewH;
+    const cardH = y - cardTop;
+    this.menuK = k;
+    this.menuStacked = true;
+    this.menuSpec = null;
+    this.menuBox = { x: cx - bw / 2, y: cardTop, w: bw, h: cardH };
+    this.msgTitle.setPosition(cx, titleY).setFontSize(`${Math.max(16, Math.round(26 * k))}px`);
+    const br = Math.max(14, 16 * k);
+    this.helpBtn = { x: cx - bw / 2 + 22, y: titleY, r: br };
+    this.helpIcon.setPosition(this.helpBtn.x, this.helpBtn.y).setDisplaySize(br, br);
+    this.restartBtn = { x: cx - bw / 2 + 22 + br * 2 + 8, y: titleY, r: br };
+    this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(br, br);
+    this.exitBtn = { x: cx + bw / 2 - 22, y: titleY, r: br };
+    this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(br * 0.9, br * 0.9);
+    this.homeBtn = { x: cx + bw / 2 - 22 - br * 2 - 8, y: titleY, r: br };
+    this.homeIcon.setPosition(this.homeBtn.x, this.homeBtn.y).setDisplaySize(br, br);
+    this.gemIcon.setPosition(cx - 36 * k, gemY).setDisplaySize(16 * k, 16 * k);
+    this.gemLine.setPosition(cx - 18 * k, gemY).setFontSize(`${Math.max(12, Math.round(15 * k))}px`);
+    this.goalHead
+      .setPosition(cx, goalHeadY)
+      .setFontSize(`${Math.max(9, Math.round(11 * k))}px`)
+      .setLetterSpacing(1);
+    this.goalLine
+      .setPosition(cx, goalLineY)
+      .setFontSize(`${Math.max(10, Math.round(13 * k))}px`)
+      .setWordWrapWidth(bw - 36);
+    this.section
+      .setPosition(cx, sectionY)
+      .setFontSize(`${Math.max(9, Math.round(11 * k))}px`)
+      .setLetterSpacing(1);
+    this.pipX = cx + 8;
+    this.msgSub
+      .setPosition(cx, subY)
+      .setFontSize(`${Math.max(10, Math.round(12 * k))}px`)
+      .setWordWrapWidth(bw - 28);
+    const vw = Math.min(220, bw - 36);
+    this.viewBtn = { x: cx - vw / 2, y: viewY, w: vw, h: viewH };
+    this.viewIcon.setPosition(this.viewBtn.x + 18, viewY + viewH / 2).setDisplaySize(14, 14);
+    this.viewLabel
+      .setPosition(this.viewBtn.x + vw / 2 + 8, viewY + viewH / 2)
+      .setFontSize(`${Math.max(11, Math.round(12 * k))}px`);
+    this.placeConfirm(cx, k);
+  }
+
+  placeConfirm(cx, k) {
+    const { w, h } = this;
+    const cbw = Math.min(w - 36, 320);
+    const cbh = Math.min(220 * k, h - 16);
+    let ctop = h / 2 - cbh / 2;
+    if (ctop < 8) ctop = 8;
+    if (ctop + cbh > h - 8) ctop = Math.max(8, h - 8 - cbh);
+    this.confirmBox = { x: cx - cbw / 2, y: ctop, w: cbw, h: cbh };
+    this.confirmTitle.setPosition(cx, ctop + cbh * 0.22).setFontSize(`${Math.max(16, Math.round(24 * k))}px`);
+    this.confirmSub
+      .setPosition(cx, ctop + cbh * 0.46)
+      .setFontSize(`${Math.max(11, Math.round(14 * k))}px`)
+      .setWordWrapWidth(cbw - 36);
+    const btnW = Math.min(120 * k, (cbw - 48) / 2);
+    const btnH = Math.min(44 * k, cbh * 0.22);
+    const btnY = ctop + cbh - btnH / 2 - 12;
+    this.confirmButtons = [
+      { key: 'restart', x: cx - btnW / 2 - 8, y: btnY, w: btnW, h: btnH },
+      { key: 'cancel', x: cx + btnW / 2 + 8, y: btnY, w: btnW, h: btnH }
+    ];
+    this.confirmYes.setPosition(this.confirmButtons[0].x, btnY).setFontSize(`${Math.max(12, Math.round(16 * k))}px`);
+    this.confirmNo.setPosition(this.confirmButtons[1].x, btnY).setFontSize(`${Math.max(12, Math.round(16 * k))}px`);
   }
 
   // The pause panel: a card down the middle of the playfield, clear of the touch
@@ -638,18 +749,23 @@ export class HudScene extends Phaser.Scene {
     // and its words have the room a thumb and an eye need at that size.
     const area = h - this.bandH;
     const bw = Math.min(w - 36, 360 * this.ui);
+    // A short screen stacks the card from the top with a gap after every part,
+    // so a row can never land on the line under it. A tall phone keeps the
+    // original column.
+    if (h < 560) {
+      this.placeStacked(cx, bw);
+      return;
+    }
     // The column of the card, measured from its top: the title, the gem chip,
     // the challenge, the rows to buy, the hint, and the screen setting at the
     // foot. Every part sits inside the card, and the card is sized from them.
-    // A short screen uses a tighter column so the same parts stay on the panel
-    // at a size that can still be read. A tall phone keeps the original column.
-    const dense = h < 560;
-    const need = dense ? 430 : 500;
-    const TOP = dense ? 52 : 72;
-    const spec = dense
-      ? { title: 24, gem: 58, rule: 36, gemChip: 41, goalH: 84, goalL: 106, section: 134, row0: 156, row1: 300, sub: 328, view: 364, viewH: 32 }
-      : { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 124, goalL: 152, section: 210, row0: 238, row1: 384, sub: 416, view: 448, viewH: 34 };
+    const need = 500;
+    const TOP = 72;
+    const spec = { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 124, goalL: 152, section: 210, row0: 238, row1: 384, sub: 416, view: 448, viewH: 34 };
     this.menuSpec = spec;
+    this.menuStacked = false;
+    this.rowH = 0;
+    this.rowHit = 0;
     // The card fills what the panel can give it, at the panel's own size: a
     // tablet's card is the bigger for its bigger screen, and a phone's is exactly
     // what it has always been. On a short screen it may cover the control band,
@@ -759,18 +875,22 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(2, 0x9fe3a0, 0.45);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
     g.lineStyle(2, 0xf2c230, 0.32);
-    const rule = (this.menuSpec && this.menuSpec.rule) || 60;
-    const chip = (this.menuSpec && this.menuSpec.gemChip) || 76;
-    g.lineBetween(b.x + 24 * k, b.y + rule * k, b.x + b.w - 24 * k, b.y + rule * k);
+    const rule = this.menuStacked
+      ? (this.msgTitle.y - b.y + this.gemIcon.y - b.y) / 2
+      : ((this.menuSpec && this.menuSpec.rule) || 60) * k;
+    const ch = this.menuStacked ? Math.max(22, 34 * k) : 34 * k;
+    const chipTop = this.menuStacked
+      ? this.gemIcon.y - ch / 2
+      : b.y + ((this.menuSpec && this.menuSpec.gemChip) || 76) * k;
+    g.lineBetween(b.x + 24 * k, b.y + rule, b.x + b.w - 24 * k, b.y + rule);
     // The gem chip.
     const cw = 118 * k;
-    const ch = 34 * k;
     g.fillStyle(0x0b1a10, 0.8);
-    g.fillRoundedRect(cx - cw / 2, b.y + chip * k, cw, ch, ch / 2);
+    g.fillRoundedRect(cx - cw / 2, chipTop, cw, ch, ch / 2);
     g.lineStyle(1.5, 0x7ef0c0, 0.45);
-    g.strokeRoundedRect(cx - cw / 2, b.y + chip * k, cw, ch, ch / 2);
+    g.strokeRoundedRect(cx - cw / 2, chipTop, cw, ch, ch / 2);
     // A card per upgrade row, sized to the gap between rows.
-    const rh = Math.min(46, (this.rowGap || 46) - 6 * k);
+    const rh = this.rowH > 0 ? this.rowH : Math.min(46, (this.rowGap || 46) - 6 * k);
     for (const row of this.rows) {
       g.fillStyle(0x14382c, 0.92);
       g.fillRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 12);
@@ -1078,19 +1198,20 @@ export class HudScene extends Phaser.Scene {
     this.render(swamp, st, over, paused);
   }
 
-  // The bullfrog's line is right-aligned at (x, y). When that spot has fallen
-  // into the control band, the line moves to the left of the map so it stays
-  // in the playfield and off the map.
-  placeBossLabel(x, y) {
-    const bandTop = (this.h || 0) - (this.bandH || 0);
-    // A short playfield has no spare row under the map, so the line sits to
-    // the map's left instead of across its bottom or the control band.
-    if (bandTop < 280 || y > bandTop - 16) {
-      const s = this.chrome || 1;
-      this.bossLv.setOrigin(1, 0.5).setPosition(this.mapX - 18 * s, this.mapY + this.mapSize * 0.62);
+  // The bullfrog's line hangs under the map, its top clear of the map. When
+  // that would land on the controls, it sits to the map's left instead.
+  placeBossLabel() {
+    const s = this.chrome || 1;
+    const textH = 18 * s;
+    const below = this.mapY + this.mapSize + 8 * s;
+    const controlTop = this.overlay ? this.joyY - this.joyR - 6 : this.h - this.bandH - 6;
+    // Sideways the tip sits in the same band as a line hung under the map, so
+    // the line stays beside the map instead.
+    if (this.overlay || below + textH > controlTop) {
+      this.bossLv.setOrigin(1, 0.5).setPosition(this.mapX - 16 * s, this.mapY + 14 * s);
       return;
     }
-    this.bossLv.setPosition(x, y);
+    this.bossLv.setOrigin(1, 0).setPosition(this.mapX + this.mapSize, below);
   }
 
   render(swamp, st, over, paused) {
@@ -1154,15 +1275,14 @@ export class HudScene extends Phaser.Scene {
       this.bossBar.fillRect(this.mapX, this.bossY, this.mapSize * health, 10 * ui);
       // Its level stays beside the bar even when the map is put away: the level
       // is the fight, and the map is only the swamp around it.
-      this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
-      this.placeBossLabel(this.mapX - 6 * ui, this.bossY + 5 * (this.chrome || ui));
-    } else if (st && !over) {
+      this.bossLv.setText(`Lv ${boss.level}`).setVisible(!paused && !over);
+      if (!paused && !over) this.placeBossLabel();
+    } else if (st && !over && !paused) {
       // While it is away, the time until the next level starts, so the frog knows
-      // how long it has to regain its health. On a tall phone it sits under the
-      // map; on a short one that would land in the controls, so it sits beside
-      // the map instead and does not cover it.
-      this.bossLv.setText(`Next level in ${Math.ceil(swamp.bossTimer)}s`).setVisible(!paused);
-      if (!paused) this.placeBossLabel(this.mapX + this.mapSize, this.bossY + 5 * (this.chrome || ui));
+      // how long it has to regain its health. It hangs under the map, and steps
+      // aside when the controls would cover that spot.
+      this.bossLv.setText(`Next level in ${Math.ceil(swamp.bossTimer)}s`).setVisible(true);
+      this.placeBossLabel();
     } else {
       this.bossLv.setVisible(false);
     }
@@ -1485,14 +1605,20 @@ export class HudScene extends Phaser.Scene {
     // The card at the foot is the panel's own size, so a tablet's lesson reads
     // as easily as a phone's.
     const ui = this.ui || 1;
-    const bandTop = this.h - this.bandH;
-    const w = Math.min(this.w - 28, 420 * ui);
+    const floor = this.overlay ? this.joyY - this.joyR - 8 : this.h - this.bandH;
+    let w = Math.min(this.w - 28, 420 * ui);
+    let left = (this.w - w) / 2;
+    if (this.overlay) {
+      const leftLimit = this.joyX + this.joyR + 8;
+      const rightLimit = Math.min(this.diveX - this.btnR - 8, this.mapX - 190 * ui);
+      w = Math.max(120, Math.min(w, rightLimit - leftLimit));
+      left = leftLimit;
+    }
     this.lessonText
       .setFontSize(`${Math.max(12, Math.round(14 * ui))}px`)
       .setWordWrapWidth(w - 30 * ui);
     const h = this.lessonText.height + 22 * ui;
-    const top = bandTop - h - 12 * ui;
-    const left = (this.w - w) / 2;
+    const top = floor - h - 12 * ui;
     g.fillStyle(0x0b1a10, 0.82);
     g.fillRoundedRect(left, top, w, h, 12 * ui);
     g.lineStyle(1.5, 0xf2c230, 0.45);
@@ -1770,7 +1896,7 @@ export class HudScene extends Phaser.Scene {
         else this.restart();
         return;
       }
-      if (this.touch && p.y > this.scale.gameSize.height - this.bandH) return;
+      if (this.touch && onControl(p.x, p.y, this.scale.gameSize.width, this.scale.gameSize.height)) return;
       this.restart();
       return;
     }
@@ -1827,7 +1953,9 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       const row = this.rows.find(
-        (r) => Math.abs(p.y - r.y) < (this.rowGap || 46) / 2 && Math.abs(p.x - this.w / 2) < 170
+        (r) =>
+          Math.abs(p.y - r.y) < (this.rowHit || (this.rowGap || 46) / 2) &&
+          Math.abs(p.x - this.w / 2) < this.menuBox.w / 2
       );
       if (row) this.buyRow(swamp, this.rows.indexOf(row));
       else this.togglePause();

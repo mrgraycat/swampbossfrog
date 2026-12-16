@@ -1,6 +1,6 @@
 // The swamp: a free-roaming bog with the frog, its ground, scenery and creatures.
 // It reads the intent the controls write, and keeps the state the HUD shows.
-import { intent, isTouch, uiScale, bandHeight, onPauseButton } from '../intent.js';
+import { intent, isTouch, uiScale, bandHeight, onControl, onPauseButton } from '../intent.js';
 import { fitCamera } from '../sharp.js';
 import {
   TILE,
@@ -395,10 +395,8 @@ export class SwampScene extends Phaser.Scene {
   }
 
   layout({ width, height }) {
-    // The band at the foot is the panel's own size, the same one the HUD keeps
-    // its controls in, so the swamp is never seen under them. The camera draws
-    // that part of the panel at the screen's own density, so the world view is
-    // still about 560 px tall however many pixels are drawn with.
+    // Upright, the band at the foot is kept clear of the swamp. Sideways the
+    // controls float on the swamp, so the camera uses the whole panel.
     const viewH = Math.max(1, height - (isTouch() ? bandHeight(width, height) : 0));
     const cam = this.cameras.main;
     fitCamera(cam, width, viewH, Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
@@ -2078,7 +2076,7 @@ export class SwampScene extends Phaser.Scene {
     if (onPauseButton(p.x, p.y, width, height)) return;
     const ui = uiScale(width, height);
     if (Math.hypot(p.x - (width - 82 * ui), p.y - 36 * ui) < 30 * ui) return;
-    if (isTouch() && p.y > height - bandHeight(width, height)) return;
+    if (isTouch() && onControl(p.x, p.y, width, height)) return;
     this.aimId = p.id;
     this.aimHeld = true;
     this.aimAt(p);

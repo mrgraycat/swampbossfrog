@@ -56,6 +56,14 @@ export function installBackingStore(game) {
     canvas.style.marginTop = '0px';
     game.scale.baseSize.setSize(w, h);
     game.scale.updateBounds();
+    // Refresh measures the canvas before this puts it back, so the scale it
+    // stored is the new game size over the previous canvas. A tap would then
+    // miss. The picture is laid out in CSS pixels, and the backing store is
+    // only sharper, so a tap at CSS x has to land at x.
+    const bounds = game.scale.canvasBounds;
+    if (bounds.width && bounds.height) {
+      game.scale.displayScale.set(cssW / bounds.width, cssH / bounds.height);
+    }
   };
   // The scale manager sizes the canvas back to CSS pixels before this listener
   // runs, and the scenes have already fitted their cameras to the previous

@@ -585,7 +585,7 @@ export class TitleScene extends Phaser.Scene {
     const legalY = h - pad - 6;
     this.aboutLink.setPosition(linkX + this.aboutLink.width / 2, legalY);
     this.privacyLink.setPosition(linkX + this.aboutLink.width + linkGap + this.privacyLink.width / 2, legalY);
-    this.ruleY = { top: ly('title') - 4, bottom: h - foot };
+    this.ruleY = { top: ly('kicker') - 8, bottom: h - foot - 4 };
     this.drawRules();
     this.drawButtons();
   }
