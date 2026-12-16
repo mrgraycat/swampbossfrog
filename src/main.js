@@ -10,6 +10,7 @@ import { InstructionsScene } from './scenes/InstructionsScene.js';
 import { themeValue } from './theme.js';
 import { installPortraitLock } from './portrait.js';
 import { pixelRatio, installBackingStore } from './sharp.js';
+import { installAds } from './ads.js';
 
 // Every word of the game is drawn at the screen's own density: a Text is a picture
 // of its letters, and the camera zooms that picture up with the rest of the panel,
@@ -23,6 +24,10 @@ if (typeof makeText === 'function') {
     return makeText.call(this, x, y, value, sharp);
   };
 }
+
+// Loads nothing unless a publisher ID is set, or this page was opened with
+// ?ads=test. Either way it has to run before the first placement.
+installAds();
 
 // On window so the running game can be inspected from outside the module graph.
 window.game = new Phaser.Game({

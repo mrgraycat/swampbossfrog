@@ -138,6 +138,24 @@ body {
   }
 }
 
+/* While an ad is up the canvas must not take the tap meant for the ad, and the
+   ad's own close control needs ordinary touches. The portrait cover would sit
+   on top of an ad if the phone were turned sideways, so it steps aside until
+   the ad is gone. None of this matches unless an ad is actually showing. */
+html[data-ad-showing] body {
+  touch-action: auto;
+}
+
+html[data-ad-showing] #stage canvas {
+  pointer-events: none;
+}
+
+@media (orientation: landscape) {
+  html[data-ad-showing] #portrait-lock {
+    display: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 280px) {
   .portrait-lock-card {
     padding: 14px 18px;
