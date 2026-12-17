@@ -28,13 +28,20 @@ function grantWithMoment(kind) {
   });
 }
 
-// Ask for a reward of a kind ('revive', 'gems', 'morph'): true when the player
-// has earned it. Closing a rewarded ad early comes back false, and the run is
-// left exactly as it was. No ad, or an ad that cannot be shown, still comes
-// back true.
+// Ask for a reward of a kind ('revive', 'gems', 'morph', 'startgems'): true when
+// the player has earned it. Closing a rewarded ad early comes back false, and
+// the run is left exactly as it was. No ad, or an ad that cannot be shown,
+// still comes back true.
 export function requestReward(kind) {
   if (!adsEnabled()) return grantWithMoment(kind);
-  const name = kind === 'revive' ? 'revive_heart' : kind === 'morph' ? 'unlock_morph' : 'bonus_gems';
+  const name =
+    kind === 'revive'
+      ? 'revive_heart'
+      : kind === 'morph'
+        ? 'unlock_morph'
+        : kind === 'startgems'
+          ? 'start_gems'
+          : 'bonus_gems';
   return placeAd({ type: 'reward', name }).then((info) => {
     const status = info && info.breakStatus;
     if (status === 'viewed') return true;
