@@ -468,7 +468,8 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The tongue upgrades, then the firefly lure, each on its own row.
+    // The tongue upgrades and the longer hop, then the firefly lure, each on its
+    // own row.
     this.rows = [...UPGRADES, { key: 'lure', label: LURE_LABEL }].map((u) => ({
       key: u.key,
       y: 0,
@@ -497,6 +498,7 @@ export class HudScene extends Phaser.Scene {
     this.key3 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.THREE);
     this.key4 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR);
     this.key5 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE);
+    this.key6 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SIX);
     this.keyDive = kb.addKey('C');
     this.keyMute = kb.addKey('M');
     this.keyHelp = kb.addKey('H');
@@ -783,7 +785,7 @@ export class HudScene extends Phaser.Scene {
     // foot. Every part sits inside the card, and the card is sized from them.
     const need = 500;
     const TOP = 72;
-    const spec = { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 124, goalL: 152, section: 210, row0: 238, row1: 384, sub: 416, view: 448, viewH: 34 };
+    const spec = { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 124, goalL: 152, section: 204, row0: 228, row1: 392, sub: 424, view: 450, viewH: 34 };
     this.menuSpec = spec;
     this.menuStacked = false;
     this.rowH = 0;
@@ -1127,7 +1129,8 @@ export class HudScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(this.key2),
       Phaser.Input.Keyboard.JustDown(this.key3),
       Phaser.Input.Keyboard.JustDown(this.key4),
-      Phaser.Input.Keyboard.JustDown(this.key5)
+      Phaser.Input.Keyboard.JustDown(this.key5),
+      Phaser.Input.Keyboard.JustDown(this.key6)
     ];
 
     if (pause) this.togglePause();
@@ -1507,7 +1510,7 @@ export class HudScene extends Phaser.Scene {
       this.msgSub.setText(
         this.touch
           ? 'Tap a row to buy it.\nThe house goes to the start screen. The X closes.'
-          : 'Press 1 to 5 to buy it.\nT goes to the start screen. P or the X closes.'
+          : 'Press 1 to 6 to buy it.\nT goes to the start screen. P or the X closes.'
       );
     }
     this.renderSummary(st, over);
@@ -2036,7 +2039,7 @@ export class HudScene extends Phaser.Scene {
     sfx.tap();
   }
 
-  // Buying one row of the pause menu: the lure, or a tongue upgrade.
+  // Buying one row of the pause menu: the lure, or an upgrade.
   buyRow(swamp, i) {
     const row = this.rows[i];
     if (!row) return;
