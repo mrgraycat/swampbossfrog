@@ -3,17 +3,18 @@ import { intent } from './intent.js';
 
 // Google AdSense H5 Games Ads, through the Ad Placement API (adBreak / adConfig).
 //
-// The one place to turn ads on is PUBLISHER_ID below. Leave it empty and the
-// game loads no Google script: rewards are given exactly as they are today, and
-// nothing here pauses the game or touches the sound. Open the game as
-// /?ads=test to preview Google's mock ads without a publisher ID. That query is
-// never part of the Home Screen start URL, so an installed copy stays on the
-// normal path.
+// The one place to turn ads on is PUBLISHER_ID below. It is the site's own
+// AdSense account, and the same ID is in the AdSense code snippet in the page's
+// <head> and in ads.txt at the site root. Leave it empty and the game loads no
+// Google script: rewards are given exactly as they were before ads, and nothing
+// here pauses the game or touches the sound. Open the game as /?ads=test to
+// preview Google's mock ads. That query is never part of the Home Screen start
+// URL, so an installed copy stays on the normal path.
 
-// Paste the publisher ID from the AdSense account when it exists, including the
-// ca-pub- prefix: 'ca-pub-1234567890123456'. Sixteen digits. Anything else is
-// ignored, so a half-written ID cannot start loading ads.
-export const PUBLISHER_ID = '';
+// The publisher ID from the AdSense account, including the ca-pub- prefix:
+// sixteen digits. Anything else is ignored, so a half-written ID cannot start
+// loading ads.
+export const PUBLISHER_ID = 'ca-pub-5050433542107774';
 
 // The run summary can offer one interstitial, type "next", when the player
 // starts another run from that screen. It never runs during play, and it is
@@ -118,19 +119,28 @@ export function installAds() {
   window.adBreak = push;
   window.adConfig = push;
 
-  const script = document.createElement('script');
-  script.async = true;
-  script.crossOrigin = 'anonymous';
-  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`;
-  script.setAttribute('data-ad-client', client);
-  script.setAttribute('data-ad-frequency-hint', FREQUENCY_HINT);
+  // The page carries Google's code snippet in its <head> on the published site:
+  // that one tag is the script loaded, so no second copy is added. Only a page
+  // without it, such as a local copy, gets the script made here.
+  let script = document.querySelector('script[src*="adsbygoogle.js"]');
+  if (!script) {
+    script = document.createElement('script');
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`;
+    script.setAttribute('data-ad-client', client);
+    script.onerror = () => {
+      scriptFailed = true;
+    };
+    document.head.appendChild(script);
+  }
+  if (!script.hasAttribute('data-ad-client')) script.setAttribute('data-ad-client', client);
+  if (!script.hasAttribute('data-ad-frequency-hint')) {
+    script.setAttribute('data-ad-frequency-hint', FREQUENCY_HINT);
+  }
   if (testing) script.setAttribute('data-adbreak-test', 'on');
   if (CHILD_DIRECTED) script.setAttribute('data-tag-for-child-directed-treatment', '1');
   if (UNDER_AGE_OF_CONSENT) script.setAttribute('data-tag-for-under-age-of-consent', '1');
-  script.onerror = () => {
-    scriptFailed = true;
-  };
-  document.head.appendChild(script);
   syncAdSound();
   onMuteChange(() => syncAdSound());
 }
