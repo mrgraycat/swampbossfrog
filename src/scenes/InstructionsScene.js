@@ -216,6 +216,8 @@ export class InstructionsScene extends Phaser.Scene {
   layoutTall(w, h) {
     this.closeX = w - 40;
     this.closeY = 44;
+    // The fitted words of every page are worked out again for this card's size.
+    this.fitted = new Map();
     // The card takes the middle of the panel within the side margins, and its
     // words are measured from the top of it, inside its edge.
     const cw = Math.min(w - 32, 380);
@@ -259,6 +261,8 @@ export class InstructionsScene extends Phaser.Scene {
     this.closeR = closeR;
     this.closeX = w - margin - closeR;
     this.closeY = margin + closeR;
+    // The fitted words of every page are worked out again for this card's size.
+    this.fitted = new Map();
     const cx = w / 2;
     this.title.setPosition(cx, Math.min(this.closeY, 28)).setFontSize(h < 420 ? '22px' : '26px');
     const cardTop = this.closeY + closeR + 8;
@@ -364,12 +368,29 @@ export class InstructionsScene extends Phaser.Scene {
       ? this.turnButtons[0].y - this.turnButtons[0].r - this.body.y - 8
       : b.h - 62 - 46;
     const floor = this.shortPage ? 9 : 11;
-    let size = Math.min(15, 15 * Math.min(1, b.w / 360));
-    this.body.setFontSize(`${size}px`).setWordWrapWidth(b.w - (this.shortPage ? 32 : 44));
-    while (this.body.height > room && size > floor) {
-      size -= 0.5;
-      this.body.setFontSize(`${size}px`);
+    const wrap = b.w - (this.shortPage ? 32 : 44);
+    // A page's fitted size is kept for this card, so turning back to a page is
+    // instant: only a page never seen at this size is ever measured.
+    if (!this.fitted) this.fitted = new Map();
+    const key = `${this.page}:${Math.round(wrap)}:${Math.round(room)}`;
+    const kept = this.fitted.get(key);
+    if (kept !== undefined) {
+      this.body.setFontSize(`${kept}px`).setWordWrapWidth(wrap);
+      return;
     }
+    let size = Math.min(15, 15 * Math.min(1, b.w / 360));
+    this.body.setFontSize(`${size}px`).setWordWrapWidth(wrap);
+    if (this.body.height > room) {
+      // The height of the words follows their size, so the fitting size is
+      // worked out in one step and only nudged down from there.
+      size = Math.max(floor, Math.min(size, Math.floor(((size * room) / this.body.height) * 2) / 2));
+      this.body.setFontSize(`${size}px`);
+      while (this.body.height > room && size > floor) {
+        size -= 0.5;
+        this.body.setFontSize(`${size}px`);
+      }
+    }
+    this.fitted.set(key, size);
   }
 
   turn(step) {
