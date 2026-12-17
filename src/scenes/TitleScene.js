@@ -1,7 +1,7 @@
-// The title screen: the frog over its lily pad, the name, the best run, the
-// frog's skins and the way into the swamp. Everything sits in one column
-// measured from the top, so no part of it ever reaches over another, however
-// short or narrow the panel is.
+// The title screen: the frog on its lily pad, the name, the best run, the frog's
+// skins and the way into the swamp. Every part is placed from measured slots, so
+// nothing ever reaches over anything else, and the whole screen is laid out again
+// at whatever shape the panel has: a tall phone, a short one, or a wide one.
 import { isTouch } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME } from '../art.js';
@@ -14,6 +14,9 @@ import { sfx } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
+const MINT = 0x7ef0c0;
+const CARD = 0x14332a;
+const LINE = 0x9fe3a0;
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -27,175 +30,128 @@ export class TitleScene extends Phaser.Scene {
     // hunting. It is the same flag the guided first run reads, so choosing it
     // here is choosing whether the next run teaches at all.
     this.lessonsOn = tutorialOn();
-    this.cameras.main.setBackgroundColor('#0c1a14');
+    this.cameras.main.setBackgroundColor('#0b1a14');
 
-    // The backdrop: the swamp's greens, with the mist drifting over them.
-    this.backGfx = this.add.graphics().setDepth(-3);
-    this.wisps = [];
-    for (let i = 0; i < 3; i++) {
-      const wisp = this.add.graphics().setDepth(-1).setAlpha(0.09 + i * 0.035);
-      this.wisps.push(wisp);
-      this.tweens.add({
-        targets: wisp,
-        x: Phaser.Math.Between(-90, 90),
-        duration: Phaser.Math.Between(8000, 14000),
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-    }
-
-    // The frog, over a gold halo and its lily pad, floating in place.
-    this.haloGfx = this.add.graphics().setDepth(0);
+    // The backdrop: a deep green wash, lit behind the frog.
+    this.backGfx = this.add.graphics().setDepth(-2);
+    this.haloGfx = this.add.graphics().setDepth(-1);
     this.padGfx = this.add.graphics().setDepth(1);
+    this.cardGfx = this.add.graphics().setDepth(1);
+    this.buttonGfx = this.add.graphics().setDepth(3);
+
+    // The frog, floating gently over its pad.
     this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
     this.bob = 0;
     this.tweens.add({ targets: this, bob: 1, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    this.kicker = this.add
-      .text(0, 0, 'THE SWAMP IS WAITING', {
-        fontFamily: FONT,
-        fontSize: '13px',
-        fontStyle: '700',
-        color: '#9fd4a8'
-      })
-      .setOrigin(0.5);
+    // The name and one line of what the run is for.
     this.title = this.add
       .text(0, 0, 'Swamp Boss Frog', {
         fontFamily: FONT,
-        fontSize: '46px',
+        fontSize: '44px',
         fontStyle: '700',
-        color: '#eafbe0',
-        stroke: '#08130e',
+        color: '#f2fbe9',
+        stroke: '#07130e',
         strokeThickness: 6
       })
       .setOrigin(0.5);
-    // The tagline under the name, in the same small capitals as the line above it.
-    this.motto = this.add
-      .text(0, 0, 'EAT. HIDE. BECOME THE BOSS.', {
-        fontFamily: FONT,
-        fontSize: '13px',
-        fontStyle: '700',
-        color: '#9fd4a8'
-      })
-      .setOrigin(0.5);
     this.tag = this.add
-      .text(0, 0, 'Hunt the swamp. Grow. Take out the boss frog.', {
+      .text(0, 0, 'Eat, hide, and take down the boss frog.', {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '600',
-        color: '#9fd4a8',
+        color: '#a7c9a4',
         align: 'center'
       })
       .setOrigin(0.5);
 
-    // The best run so far, in a card of its own with the rank it earned.
+    // The best run so far, with the rank it earned.
     const records = loadRecords();
     this.hasBest = records.best > 0;
-    this.bestGfx = this.add.graphics();
     this.bestBadge = this.add
       .image(0, 0, rankIcon(this, records.rank))
       .setTint(GOLD)
+      .setDepth(2)
       .setVisible(this.hasBest);
     this.best = this.add
-      .text(0, 0, this.hasBest ? `Best ${records.best}` : 'No run yet', {
+      .text(0, 0, this.hasBest ? `Best ${records.best.toLocaleString('en-US')}` : 'No run yet', {
         fontFamily: FONT,
-        fontSize: '18px',
+        fontSize: '17px',
         fontStyle: '700',
-        color: this.hasBest ? '#f2c230' : '#8fb08a'
+        color: this.hasBest ? '#f2c230' : '#a7c9a4'
       })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5)
+      .setDepth(2);
 
-    // The frog's skins: one for each rank the device has ever reached. The row
-    // under the title picks the one the frog wears, and the ones not earned yet
-    // are greyed under a lock with the rank they wait for. They are cosmetic:
-    // no skin changes how the frog moves, bites or lasts.
+    // The frog's skins: one for each rank the device has ever reached, with the
+    // ones not earned yet greyed under a lock. They are cosmetic: no skin changes
+    // how the frog moves, bites or lasts.
     this.bestRank = records.rank;
     this.picked = SKINS.indexOf(chosenSkin(this.bestRank));
-    this.colourLabel = this.add
-      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#9fd4a8' })
+    this.skinHead = this.add
+      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#8fc79b' })
       .setOrigin(0.5);
-    this.swatchGfx = this.add.graphics();
+    this.swatchGfx = this.add.graphics().setDepth(1);
+    this.skinHead = this.skinHead.setDepth(2);
     this.locks = SKINS.map(() =>
-      this.add.image(0, 0, 'icon-lock').setDisplaySize(14, 14).setTint(0xa8c8a4).setVisible(false)
+      this.add.image(0, 0, 'icon-lock').setDisplaySize(13, 13).setTint(0xa8c8a4).setDepth(2).setVisible(false)
     );
-    this.skinLabel = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#9fd4a8' })
-      .setOrigin(0.5);
+    this.skinName = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#f2c230' })
+      .setOrigin(0.5)
+      .setDepth(2);
 
-    // The way in: the gold pill, the day's swamp and the records pill under it.
-    // A soft glow breathes behind the gold pill, so it is the brightest thing on
-    // the screen without the pill itself ever fading, which made its words hard to
-    // read. The two hairlines are drawn with it.
-    this.startGlow = this.add.graphics().setAlpha(0.35);
-    this.buttonGfx = this.add.graphics();
-    this.ruleGfx = this.add.graphics();
-    this.startIcon = this.add.image(0, 0, 'icon-play').setTint(0x12241b);
+    // The way in: one gold pill, with the day's swamp and the records beside it.
+    this.startIcon = this.add.image(0, 0, 'icon-play').setTint(0x12241b).setDepth(4);
     this.start = this.add
       .text(0, 0, 'Start hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: '#12241b' })
-      .setOrigin(0, 0.5);
-    this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(0xd9f5c5);
-    this.records = this.add
-      .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
-      .setOrigin(0, 0.5);
-    // The Daily Swamp, under the gold pill: one swamp a day, the same for
-    // everyone, with a best score of its own for that day.
-    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(0xd9f5c5);
+      .setOrigin(0, 0.5)
+      .setDepth(4);
+    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(0xd9f5c5).setDepth(2);
     this.dailyName = this.add
       .text(0, 0, 'Daily Swamp', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5)
+      .setDepth(2);
     this.dailyBest = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: '#9fd4a8' })
-      .setOrigin(0.5);
-    // How a run starts, under the day's swamp: taught one thing at a time like a
-    // new player, or straight into the hunting. Two small pills, the one chosen
-    // in gold, so the choice is read at a glance.
-    this.lessonGfx = this.add.graphics();
-    this.lessonWith = this.add
-      .text(0, 0, 'With tutorial', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#12241b' })
-      .setOrigin(0.5);
-    this.lessonSkip = this.add
-      .text(0, 0, 'No tutorial', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#eef8e8' })
-      .setOrigin(0.5);
-    this.tweens.add({
-      targets: this.startGlow,
-      alpha: 0.62,
-      duration: 2400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
-    // The how-to-play button, round in the top-right corner.
-    this.helpGfx = this.add.graphics();
-    this.helpIcon = this.add.image(0, 0, 'icon-book-open').setDisplaySize(20, 20).setTint(0xeef8e8);
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: '#8fc79b' })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(0xd9f5c5).setDepth(2);
+    this.records = this.add
+      .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0, 0.5)
+      .setDepth(2);
 
-    this.hint = this.add
-      .text(
-        0,
-        0,
-        this.touch
-          ? 'Drag the pad to move. Tap the crosshair to lash, or hold it to wind a long lash. Tap the up chevrons to hop, or hold them to wind a long hop. The down chevrons dive.'
-          : 'Arrows or WASD to move. Space lashes, or hold it to wind a long lash. Shift hops, or hold it to wind a long hop. Hold C to dive. T picks whether a run is taught.',
-        { fontFamily: FONT, fontSize: '13px', color: '#a8c8a4', align: 'center' }
-      )
+    // How a run starts: a two-way switch, the choice in mint and the other plain.
+    this.tutHead = this.add
+      .text(0, 0, 'TUTORIAL', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#8fc79b' })
       .setOrigin(0.5);
-    // About and Privacy sit under the hint, on the title only. A run never
-    // draws them, so they stay out of the hunt.
-    const linkStyle = { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#e7f6d8' };
-    this.aboutLink = this.add.text(0, 0, 'About', linkStyle).setOrigin(0.5);
-    this.privacyLink = this.add.text(0, 0, 'Privacy', linkStyle).setOrigin(0.5);
+    this.tutWith = this.add
+      .text(0, 0, 'On', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2fbe9' })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.tutSkip = this.add
+      .text(0, 0, 'Off', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#a7c9a4' })
+      .setOrigin(0.5)
+      .setDepth(2);
 
-    // RESIZE mode: the camera and the layout follow the panel's size.
+    // The how-to-play pill in the top-left corner.
+    this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(0xeef8e8).setDepth(2);
+    this.helpText = this.add
+      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0, 0.5)
+      .setDepth(2);
+
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
     this.drawSwatches();
-    this.dailyBest.setText(`Today's best: ${dailyBest().toLocaleString('en-US')}`);
+    this.dailyBest.setText(`Today ${dailyBest().toLocaleString('en-US')}`);
     // The day's best is read again as the day turns over, and whenever the
     // screen wakes: a Daily Swamp finished after midnight belongs to the day
-    // before, so the card must not keep saying what it said a moment ago.
+    // before, so it must not keep saying what it said a moment ago.
     const refreshDaily = () => {
-      this.dailyBest.setText(`Today's best: ${dailyBest().toLocaleString('en-US')}`);
+      this.dailyBest.setText(`Today ${dailyBest().toLocaleString('en-US')}`);
     };
     this.time.addEvent({ delay: 60000, loop: true, callback: refreshDaily });
     this.events.on('wake', refreshDaily);
@@ -235,46 +191,37 @@ export class TitleScene extends Phaser.Scene {
     };
     this.input.keyboard.on('keydown-SPACE', go);
     this.input.keyboard.on('keydown-ENTER', go);
-    // D starts the day's swamp, as its button does.
     this.input.keyboard.on('keydown-D', () => goDaily());
-    // T turns the lessons on and off, as the two pills under the day's swamp do.
     this.input.keyboard.on('keydown-T', () => {
       if (this.started) return;
       this.setLessons(!this.lessonsOn);
     });
-    // H opens how to play, as the round book button in the corner does.
     this.input.keyboard.on('keydown-H', () => {
       if (this.started) return;
       this.started = true;
       sfx.tap();
       this.scene.start('Instructions', { from: 'Title' });
     });
-    // A tap on the records opens them, a tap on the how-to-play button opens the
-    // instructions, a tap on a skin picks it (or says which rank it waits for),
-    // a tap on the Daily Swamp starts the day's, a tap on one of the two ways a
-    // run starts picks it, a tap on About or Privacy leaves for that page, and a
-    // tap anywhere else starts the hunt.
+    // A tap on any control does its one thing; a tap anywhere else starts the hunt.
     this.input.on('pointerdown', (p) => {
-      const page = this.onPageLink(p.x, p.y);
-      if (page) {
-        window.location.href = page + '.html';
+      if (this.onHelp(p.x, p.y)) {
+        this.started = true;
+        sfx.tap();
+        this.scene.start('Instructions', { from: 'Title' });
         return;
       }
       if (this.onRecords(p.x, p.y)) {
+        this.started = true;
+        sfx.tap();
         this.scene.start('Records');
-        return;
-      }
-      if (this.onHelp(p.x, p.y)) {
-        this.scene.start('Instructions', { from: 'Title' });
         return;
       }
       if (this.onDaily(p.x, p.y)) {
         goDaily();
         return;
       }
-      const lesson = this.onLesson(p.x, p.y);
-      if (lesson) {
-        this.setLessons(lesson === 'with');
+      if (this.onTutorial(p.x, p.y)) {
+        this.setLessons(!this.lessonsOn);
         return;
       }
       const index = this.swatchAt(p.x, p.y);
@@ -299,660 +246,405 @@ export class TitleScene extends Phaser.Scene {
 
   update() {
     // The frog floats gently over its pad.
-    if (this.frogY !== undefined) this.frog.y = this.frogY - 6 * this.bob;
+    if (this.frogY !== undefined) this.frog.y = this.frogY - 5 * this.bob;
   }
 
-  // True when a point is on the records pill.
+  // True when a point is on the how-to-play pill in the corner.
+  onHelp(x, y) {
+    const b = this.helpBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  }
+
+  // True when a point is on the records card.
   onRecords(x, y) {
     const b = this.recordsBox;
-    return !!b && x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
-  // 'about' or 'privacy' when a point is on that word, otherwise null. The
-  // words sit under the hint, and a tap there leaves the game for the page.
-  onPageLink(x, y) {
-    const hit = (text) => {
-      if (!text) return false;
-      const b = text.getBounds();
-      return x > b.x - 14 && x < b.right + 14 && y > b.y - 12 && y < b.bottom + 12;
-    };
-    if (hit(this.aboutLink)) return 'about';
-    if (hit(this.privacyLink)) return 'privacy';
-    return null;
-  }
-
-  // True when a point is on the how-to-play button in the top-right corner.
-  onHelp(x, y) {
-    if (this.helpX === undefined) return false;
-    return Math.hypot(x - this.helpX, y - this.helpY) < 32;
-  }
-
-  // True when a point is on the Daily Swamp pill.
+  // True when a point is on the Daily Swamp card.
   onDaily(x, y) {
     const b = this.dailyBox;
-    return !!b && x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
-  // The pill of the way a run starts that a point is on: 'with' for the guided
-  // first run, 'skip' for straight into the hunting, or null between them.
-  onLesson(x, y) {
-    if (!this.lessonBoxes) return null;
-    const on = this.lessonBoxes.find(
-      (b) => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6
-    );
-    return on ? on.key : null;
+  // True when a point is on either half of the tutorial switch.
+  onTutorial(x, y) {
+    if (!this.tutBoxes) return false;
+    return this.tutBoxes.some((b) => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6);
   }
 
-  // Choosing how a run starts. The choice is kept on the device, so the next run
-  // and every run after it start the same way until it is changed here again.
   setLessons(on) {
     if (this.lessonsOn === on) return;
     this.lessonsOn = on;
     sfx.tap();
     setTutorial(on);
-    this.drawLessons();
-  }
-
-  // The two pills of how a run starts: the chosen one gold with its words dark
-  // on it, the other in the swamp's greens, so the choice reads at a glance.
-  drawLessons() {
-    const g = this.lessonGfx;
-    g.clear();
-    if (!this.lessonBoxes) return;
-    for (const b of this.lessonBoxes) {
-      const on = b.key === 'with' ? this.lessonsOn : !this.lessonsOn;
-      g.fillStyle(on ? GOLD : 0x14382c, on ? 1 : 0.9);
-      g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-      g.lineStyle(2, on ? 0xfff0b0 : 0x9fe3a0, on ? 0.55 : 0.35);
-      g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    }
-    this.lessonWith.setColor(this.lessonsOn ? '#12241b' : '#eef8e8');
-    this.lessonSkip.setColor(this.lessonsOn ? '#eef8e8' : '#12241b');
+    this.drawTutorial();
   }
 
   // The skin under a point, or -1 when the point falls between the swatches.
-  // The slop around each swatch is generous, since a swatch is small and a thumb
-  // is not.
   swatchAt(x, y) {
     if (!this.swatchXs) return -1;
     return this.swatchXs.findIndex((sx) => Math.hypot(x - sx, y - this.swatchY) < this.swatchR + 12);
   }
 
-  // The column, from the top: the frog on its pad, the name, what the run is
-  // for, the best run, the frog's skins, the way in, and the controls at the
-  // foot. A tall phone keeps that one column. A short portrait phone shrinks
-  // the frog before the words. A short landscape phone splits the column in
-  // two, so the words stay large enough to read and the buttons stay tappable.
+  // The whole screen: a single column on a tall panel, two columns on a wide
+  // one. Every part is measured from a slot, so no part can reach another.
   layout({ width: w, height: h }) {
     fitCamera(this.cameras.main, w, h);
     this.w = w;
     this.h = h;
     this.drawBackdrop();
-    const parts = [
-      ['hero', 190, 6],
-      ['kicker', 16, 2],
-      ['title', 48, 4],
-      ['motto', 16, 6],
-      ['tag', 42, 8],
-      ['best', 40, 14],
-      ['colour', 82, 12],
-      ['start', 56, 10],
-      ['daily', 62, 8],
-      ['lesson', 30, 10],
-      ['records', 40, 8],
-      ['hint', 52, 4],
-      ['legal', 22, 0]
-    ];
-    const pad = 18;
-    const avail = h - pad * 2;
-    const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
-    const ratio = avail / need;
-    if (w > h && ratio < 0.84) this.layoutWide(w, h);
-    else if (ratio < 0.86) this.layoutCompact(w, h, parts, avail);
-    else this.placeColumn(w, h, parts, Phaser.Math.Clamp(ratio, 0.44, 1.12), pad, avail);
-  }
-
-  // A short portrait phone. The words and the buttons keep a readable size and
-  // the frog gives up the room; if even that does not fit, everything scales
-  // down together so nothing overlaps.
-  layoutCompact(w, h, parts, avail) {
-    const pad = 12;
-    const room = h - pad * 2;
-    const rest = parts.reduce((n, p) => n + p[2] + (p[0] === 'hero' ? 0 : p[1]), 0);
-    let textK = 0.82;
-    let heroH = room - rest * textK;
-    if (heroH > 190) {
-      textK = Math.min(1.12, room / (190 + rest));
-      heroH = 190 * textK;
-    } else if (heroH < 72) {
-      heroH = 72;
-      textK = Math.max(0.45, (room - heroH) / rest);
-    }
-    const fitted = parts.map((p) => (p[0] === 'hero' ? ['hero', heroH / textK, p[2]] : p));
-    this.placeColumn(w, h, fitted, textK, pad, room);
-  }
-
-  // A phone on its side. The name and the frog take the left half, the ways in
-  // take the right, and the hint sits on one line across the bottom.
-  layoutWide(w, h) {
-    const pad = 12;
-    const helpR = 18;
-    this.helpX = w - pad - helpR;
-    this.helpY = pad + helpR;
-    this.helpIcon.setPosition(this.helpX, this.helpY).setDisplaySize(helpR * 0.86, helpR * 0.86);
-    this.drawHelp();
-
-    const gutter = 16;
-    const colW = (w - pad * 2 - gutter) / 2;
-    const leftCx = pad + colW / 2;
-    const rightCx = pad + colW + gutter + colW / 2;
-    const showHint = h >= 370;
-    const foot = showHint ? 74 : 34;
-    this.hint.setVisible(showHint);
-    const left = this.pack(
-      [
-        ['hero', 150, 4, 64],
-        ['kicker', 15, 2, 12],
-        ['title', 40, 2, 22],
-        ['motto', 14, 2, 12],
-        ['tag', 32, 0, 22]
-      ],
-      h - pad - foot
-    );
-    const rightTop = this.helpY + helpR + 4;
-    const right = this.pack(
-      [
-        ['best', 34, 6, 28],
-        ['colour', 70, 6, 54],
-        ['start', 46, 6, 34],
-        ['daily', 48, 6, 36],
-        ['lesson', 30, 6, 28],
-        ['records', 34, 0, 28]
-      ],
-      h - rightTop - foot
-    );
-    const ly = (key) => pad + left.slots[key].top;
-    const lm = (key) => pad + left.slots[key].mid;
-    const lh = (key) => left.slots[key].h;
-    const ry = (key) => rightTop + right.slots[key].top;
-    const rm = (key) => rightTop + right.slots[key].mid;
-    const rh = (key) => right.slots[key].h;
-    const lk = left.k;
-    const rk = right.k;
-
-    this.frogY = lm('hero');
-    this.frog.setPosition(leftCx, lm('hero')).setScale((lh('hero') * 0.9) / FROG_HERO_FRAME);
-    this.haloBox = { x: leftCx, y: lm('hero') - 2, r: lh('hero') * 0.42 };
-    this.padBox = { x: leftCx, y: lm('hero') + lh('hero') * 0.28, w: lh('hero') * 0.78, h: lh('hero') * 0.18 };
+    if (w > h * 1.06) this.layoutWide(w, h);
+    else this.layoutColumn(w, h);
     this.drawHero();
-
-    const fitLine = (text, size, width) => {
-      text.setFontSize(`${size}px`);
-      if (text.width > width) text.setFontSize(`${Math.max(10, Math.floor((size * width) / text.width))}px`);
-    };
-    this.kicker.setPosition(leftCx, lm('kicker')).setFontSize(`${Math.max(10, Math.round(12 * lk))}px`).setLetterSpacing(1);
-    fitLine(this.title.setPosition(leftCx, lm('title')), Math.max(16, Math.round(34 * lk)), colW - 8);
-    this.motto.setPosition(leftCx, lm('motto')).setFontSize(`${Math.max(10, Math.round(12 * lk))}px`).setLetterSpacing(1);
-    this.tag
-      .setPosition(leftCx, lm('tag'))
-      .setFontSize(`${Math.max(11, Math.round(13 * lk))}px`)
-      .setWordWrapWidth(colW - 8);
-
-    this.best.setFontSize(`${Math.max(12, Math.round(15 * rk))}px`);
-    const badge = Math.max(14, 16 * rk);
-    const bestW = Math.min(colW - 8, Math.max(this.best.width + badge + 28, 120));
-    this.bestBox = { x: rightCx - bestW / 2, y: ry('best'), w: bestW, h: rh('best') };
-    const bestGroup = badge + 8 + this.best.width;
-    const bestX = rightCx - bestGroup / 2;
-    this.bestBadge.setPosition(bestX + badge / 2, rm('best')).setDisplaySize(badge, badge);
-    this.best.setPosition(bestX + badge + 8, rm('best')).setOrigin(0, 0.5);
     this.drawBest();
-
-    this.colourLabel
-      .setPosition(rightCx, ry('colour') + 2)
-      .setFontSize(`${Math.max(10, Math.round(11 * rk))}px`)
-      .setLetterSpacing(1);
-    this.swatchR = Math.max(10, Math.min(14, (colW - 24) / SKINS.length / 2));
-    this.swatchY = ry('colour') + rh('colour') * 0.48;
-    const step = Math.min(this.swatchR * 2.6, (colW - 12) / SKINS.length);
-    this.swatchXs = SKINS.map((_, i) => rightCx + (i - (SKINS.length - 1) / 2) * step);
-    this.skinLabel
-      .setPosition(rightCx, ry('colour') + rh('colour') - 8)
-      .setFontSize(`${Math.max(10, Math.round(11 * rk))}px`)
-      .setLetterSpacing(1);
-    this.drawSwatches();
-
-    const startH = rh('start');
-    const startW = Math.min(colW - 8, 280);
-    this.startBox = { x: rightCx - startW / 2, y: ry('start'), w: startW, h: startH };
-    fitLine(this.start, Math.max(13, Math.round(16 * rk)), startW - 48);
-    const playIcon = Math.min(startH * 0.42, 22);
-    const startGroup = playIcon + 8 + this.start.width;
-    const startX = rightCx - startGroup / 2;
-    this.startIcon.setPosition(startX + playIcon / 2, rm('start')).setDisplaySize(playIcon, playIcon);
-    this.start.setPosition(startX + playIcon + 8, rm('start')).setOrigin(0, 0.5);
-
-    const dayH = rh('daily');
-    const dayW = Math.min(colW - 8, 260);
-    this.dailyBox = { x: rightCx - dayW / 2, y: ry('daily'), w: dayW, h: dayH };
-    fitLine(this.dailyName, Math.max(12, Math.round(13 * rk)), dayW - 40);
-    const iconSize = Math.min(dayH * 0.32, 18);
-    const groupW = iconSize + 6 + this.dailyName.width;
-    const groupX = rightCx - groupW / 2;
-    this.dailyIcon.setPosition(groupX + iconSize / 2, rm('daily') - 6).setDisplaySize(iconSize, iconSize);
-    this.dailyName.setPosition(groupX + iconSize + 6, rm('daily') - 6).setOrigin(0, 0.5);
-    this.dailyBest.setPosition(rightCx, rm('daily') + 10).setOrigin(0.5).setFontSize(`${Math.max(10, Math.round(11 * rk))}px`);
-
-    const lessonH = rh('lesson');
-    const lessonGap = 8;
-    const lessonW = Math.min(140, (colW - 8 - lessonGap) / 2);
-    const lessonX = rightCx - lessonW - lessonGap / 2;
-    this.lessonBoxes = [
-      { key: 'with', x: lessonX, y: ry('lesson'), w: lessonW, h: lessonH },
-      { key: 'skip', x: lessonX + lessonW + lessonGap, y: ry('lesson'), w: lessonW, h: lessonH }
-    ];
-    let lessonPx = Math.max(11, Math.round(12 * rk));
-    this.lessonWith.setPosition(lessonX + lessonW / 2, rm('lesson')).setFontSize(`${lessonPx}px`);
-    if (this.lessonWith.width > lessonW - 10) {
-      lessonPx = Math.max(9, Math.floor((lessonPx * (lessonW - 10)) / this.lessonWith.width));
-    }
-    const lessonSize = `${lessonPx}px`;
-    this.lessonWith.setFontSize(lessonSize);
-    this.lessonSkip.setPosition(lessonX + lessonW + lessonGap + lessonW / 2, rm('lesson')).setFontSize(lessonSize);
-    this.drawLessons();
-
-    const recH = rh('records');
-    const recW = Math.min(colW - 8, 200);
-    this.recordsBox = { x: rightCx - recW / 2, y: ry('records'), w: recW, h: recH };
-    fitLine(this.records, Math.max(12, Math.round(13 * rk)), recW - 40);
-    const trophy = Math.min(recH * 0.42, 16);
-    const recGroup = trophy + 8 + this.records.width;
-    const recX = rightCx - recGroup / 2;
-    this.recordsIcon.setPosition(recX + trophy / 2, rm('records')).setDisplaySize(trophy, trophy);
-    this.records.setPosition(recX + trophy + 8, rm('records')).setOrigin(0, 0.5);
-
-    if (showHint) {
-      this.hint
-        .setPosition(w / 2, h - pad - 30)
-        .setFontSize('11px')
-        .setWordWrapWidth(w - pad * 2);
-    }
-    const linkSize = '12px';
-    this.aboutLink.setFontSize(linkSize);
-    this.privacyLink.setFontSize(linkSize);
-    const linkGap = 22;
-    const linkW = this.aboutLink.width + linkGap + this.privacyLink.width;
-    const linkX = w / 2 - linkW / 2;
-    const legalY = h - pad - 6;
-    this.aboutLink.setPosition(linkX + this.aboutLink.width / 2, legalY);
-    this.privacyLink.setPosition(linkX + this.aboutLink.width + linkGap + this.privacyLink.width / 2, legalY);
-    this.ruleY = { top: ly('kicker') - 8, bottom: h - foot - 4 };
-    this.drawRules();
+    this.drawCards();
     this.drawButtons();
+    this.drawTutorial();
+    this.drawSwatches();
+    this.drawHelp();
   }
 
-  // Scale a list of [key, ideal, gap, min] into the room, never past a little
-  // over full size, and never so small that the pieces overlap.
-  pack(parts, avail) {
-    const ideal = parts.reduce((n, p) => n + p[1] + p[2], 0);
-    const minSum = parts.reduce((n, p) => n + p[3] + Math.min(p[2], 3), 0);
-    let k = Math.min(1.05, avail / ideal);
-    const useMin = ideal * k < minSum;
-    const slots = {};
-    let y = 0;
-    if (useMin) {
-      const m = Math.min(1, avail / minSum);
-      for (const [key, , gap, minH] of parts) {
-        const hgt = minH * m;
-        const g = Math.min(gap, 3) * m;
-        slots[key] = { top: y, mid: y + hgt / 2, h: hgt };
-        y += hgt + g;
-      }
-      return { slots, k: 0.72 * m };
-    }
-    for (const [key, hgt, gap] of parts) {
-      const H = hgt * k;
-      const G = gap * k;
-      slots[key] = { top: y, mid: y + H / 2, h: H };
-      y += H + G;
-    }
-    return { slots, k };
-  }
-
-  placeColumn(w, h, parts, k, pad, avail) {
-    this.hint.setVisible(true);
+  // A tall (or nearly square) panel: one column down the middle.
+  layoutColumn(w, h) {
+    const pad = 16;
+    const top = 60;
+    const bot = 14;
+    const avail = h - top - bot;
+    const parts = [
+      ['hero', 164, 2],
+      ['title', 48, 0],
+      ['tag', 40, 8],
+      ['best', 38, 10],
+      ['skinHead', 14, 2],
+      ['swatches', 40, 2],
+      ['skinName', 16, 12],
+      ['start', 56, 10],
+      ['pair', 62, 10],
+      ['tutHead', 14, 2],
+      ['tutorial', 38, 0]
+    ];
     const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
-    let y = pad + Math.max(0, (avail - need * k) / 2);
+    // The column is kept a readable size on a short screen, and only shrinks
+    // further when it truly has to. Anything below the panel's foot is not drawn.
+    const k = Phaser.Math.Clamp(avail / need, 0.5, 1);
+    const total = need * k;
+    let y = top + Math.max(0, (avail - total) / 2);
     const slot = {};
     for (const [key, hgt, gap] of parts) {
       slot[key] = { top: y, mid: y + (hgt * k) / 2, h: hgt * k };
       y += (hgt + gap) * k;
     }
-
-    // The frog, its halo and the lily pad it sits on.
-    const hero = slot.hero;
-    this.frogY = hero.mid;
-    this.frog.setPosition(w / 2, hero.mid).setScale((hero.h * 0.94) / FROG_HERO_FRAME);
-    this.haloBox = { x: w / 2, y: hero.mid - 2 * k, r: hero.h * 0.45 };
-    this.padBox = { x: w / 2, y: hero.mid + hero.h * 0.28, w: hero.h * 0.8, h: hero.h * 0.19 };
-    this.drawHero();
-
-    this.kicker
-      .setPosition(w / 2, slot.kicker.mid)
-      .setFontSize(`${Math.round(13 * k)}px`)
-      .setLetterSpacing(Math.max(1, 2.5 * k));
-    this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.round(46 * k)}px`);
-    // The name is the longest line of the column, so it is measured against the
-    // panel and shrunk to fit whatever width it is given, never reaching an edge.
-    const titleSize = Math.round(46 * k);
-    if (this.title.width > w - 32) {
-      this.title.setFontSize(`${Math.floor((titleSize * (w - 32)) / this.title.width)}px`);
-    }
-    this.motto
-      .setPosition(w / 2, slot.motto.mid)
-      .setFontSize(`${Math.round(13 * k)}px`)
-      .setLetterSpacing(Math.max(1, 2.5 * k));
-    this.tag
-      .setPosition(w / 2, slot.tag.mid)
-      .setFontSize(`${Math.round(14.5 * k)}px`)
-      .setWordWrapWidth(Math.min(w - 56, 340));
-
-    // The best run's card: its rank badge and its words stood centred together
-    // inside it, so the card reads evenly however long the number is.
-    this.best.setFontSize(`${Math.round(17 * k)}px`);
-    const badge = 18 * k;
-    const bestW = Math.min(w - 56, Math.max(this.best.width + badge + 62 * k, 200));
-    const bestH = slot.best.h;
-    this.bestBox = { x: w / 2 - bestW / 2, y: slot.best.top, w: bestW, h: bestH };
-    const bestGroup = badge + 10 * k + this.best.width;
-    const bestX = w / 2 - bestGroup / 2;
-    this.bestBadge.setPosition(bestX + badge / 2, slot.best.mid).setDisplaySize(badge, badge);
-    this.best.setPosition(bestX + badge + 10 * k, slot.best.mid).setOrigin(0, 0.5);
-    this.drawBest();
-
-    // The frog's skins, the row of them, and the skin that is worn.
-    this.colourLabel
-      .setPosition(w / 2, slot.colour.top + 10 * k)
-      .setFontSize(`${Math.round(12 * k)}px`)
-      .setLetterSpacing(Math.max(1, 2 * k));
-    this.swatchR = 14 * k;
-    this.swatchY = slot.colour.top + 40 * k;
-    const step = Math.min(52 * k, (w - 46) / SKINS.length);
-    this.swatchXs = SKINS.map((_, i) => w / 2 + (i - (SKINS.length - 1) / 2) * step);
-    this.skinLabel
-      .setPosition(w / 2, slot.colour.top + 70 * k)
-      .setFontSize(`${Math.round(12 * k)}px`)
-      .setLetterSpacing(Math.max(1, 1.5 * k));
-    this.drawSwatches();
-
-    // The gold pill into the swamp: its symbol and its words centred together,
-    // with a glow behind it, and the day's swamp and the records under it.
-    const startH = slot.start.h;
-    const startW = Math.min(w - 56, 288 * k);
-    this.startBox = { x: w / 2 - startW / 2, y: slot.start.top, w: startW, h: startH };
-    this.start.setFontSize(`${Math.round(18 * k)}px`);
-    const playIcon = startH * 0.36;
-    const startGroup = playIcon + 12 * k + this.start.width;
-    const startX = w / 2 - startGroup / 2;
-    this.startIcon
-      .setPosition(startX + playIcon / 2, slot.start.mid)
-      .setDisplaySize(playIcon, playIcon);
-    this.start.setPosition(startX + playIcon + 12 * k, slot.start.mid).setOrigin(0, 0.5);
-    // The Daily Swamp pill under the gold one: its name, and today's best under
-    // it, so the day's run is one tap from the title. Its icon and its name sit
-    // on one line, with the best centred under them both.
-    const dayH = slot.daily.h;
-    const dayW = Math.min(w - 56, 264 * k);
-    this.dailyBox = { x: w / 2 - dayW / 2, y: slot.daily.top, w: dayW, h: dayH };
-    this.dailyName.setFontSize(`${Math.round(14 * k)}px`);
-    const iconSize = dayH * 0.3;
-    const groupW = iconSize + 8 * k + this.dailyName.width;
-    const groupX = w / 2 - groupW / 2;
-    this.dailyIcon
-      .setPosition(groupX + iconSize / 2, slot.daily.mid - 6 * k)
-      .setDisplaySize(iconSize, iconSize);
-    this.dailyName.setPosition(groupX + iconSize + 8 * k, slot.daily.mid - 6 * k).setOrigin(0, 0.5);
-    this.dailyBest
-      .setPosition(w / 2, slot.daily.mid + 13 * k)
-      .setOrigin(0.5)
-      .setFontSize(`${Math.round(11.5 * k)}px`);
-    // The two ways a run can start, side by side under the day's swamp: taught
-    // as a new player is taught, or straight into the hunting. Each pill is sized
-    // to half the width that is left, so neither ever reaches an edge on a narrow
-    // screen, and they never touch.
-    const lessonH = slot.lesson.h;
-    const lessonGap = 10 * k;
-    const lessonW = Math.min(150 * k, (w - 46 - lessonGap) / 2);
-    const lessonX = w / 2 - lessonW - lessonGap / 2;
-    this.lessonBoxes = [
-      { key: 'with', x: lessonX, y: slot.lesson.top, w: lessonW, h: lessonH },
-      { key: 'skip', x: lessonX + lessonW + lessonGap, y: slot.lesson.top, w: lessonW, h: lessonH }
-    ];
-    const lessonSize = `${Math.round(12 * k)}px`;
-    this.lessonWith.setPosition(lessonX + lessonW / 2, slot.lesson.mid).setFontSize(lessonSize);
-    this.lessonSkip
-      .setPosition(lessonX + lessonW + lessonGap + lessonW / 2, slot.lesson.mid)
-      .setFontSize(lessonSize);
-    this.drawLessons();
-    const recH = slot.records.h;
-    const recW = Math.min(w - 56, 220 * k);
-    this.recordsBox = { x: w / 2 - recW / 2, y: slot.records.top, w: recW, h: recH };
-    this.records.setFontSize(`${Math.round(14 * k)}px`);
-    const trophy = recH * 0.42;
-    const recGroup = trophy + 10 * k + this.records.width;
-    const recX = w / 2 - recGroup / 2;
-    this.recordsIcon.setPosition(recX + trophy / 2, slot.records.mid).setDisplaySize(trophy, trophy);
-    this.records.setPosition(recX + trophy + 10 * k, slot.records.mid).setOrigin(0, 0.5);
-    // The two hairlines: one in the gap under the tagline, which closes the
-    // name's lockup, and one in the gap above the controls at the foot.
-    this.ruleY = {
-      top: slot.best.top - 5 * k,
-      bottom: slot.hint.top - 5 * k
-    };
-    this.drawRules();
-    this.drawButtons();
-
-    // The how-to-play button sits in the corner, clear of the column.
-    const helpR = 22;
-    this.helpX = w - pad - helpR;
-    this.helpY = pad + helpR;
-    this.helpIcon.setPosition(this.helpX, this.helpY).setDisplaySize(helpR * 0.9, helpR * 0.9);
-    this.drawHelp();
-
-    this.hint
-      .setPosition(w / 2, slot.hint.mid)
-      .setFontSize(`${Math.round(12.5 * k)}px`)
-      .setWordWrapWidth(Math.min(w - 56, 340));
-    const linkSize = `${Math.round(13 * k)}px`;
-    this.aboutLink.setFontSize(linkSize);
-    this.privacyLink.setFontSize(linkSize);
-    const linkGap = 28 * k;
-    const linkW = this.aboutLink.width + linkGap + this.privacyLink.width;
-    const linkX = w / 2 - linkW / 2;
-    this.aboutLink.setPosition(linkX + this.aboutLink.width / 2, slot.legal.mid);
-    this.privacyLink.setPosition(
-      linkX + this.aboutLink.width + linkGap + this.privacyLink.width / 2,
-      slot.legal.mid
-    );
+    this.placeHelp(pad, pad, k);
+    this.placeHero(w / 2, slot.hero, k);
+    this.placeTitle(w / 2, slot.title, slot.tag, k, w - pad * 2);
+    this.placeBest(w / 2, slot.best, k, w - pad * 2);
+    this.placeSkins(w / 2, slot.skinHead, slot.swatches, slot.skinName, k, w - pad * 2);
+    this.placeStart(w / 2, slot.start, k, w - pad * 2);
+    this.placePair(w / 2, slot.pair, k, w - pad * 2);
+    this.placeTutorial(w / 2, slot.tutHead, slot.tutorial, k, w - pad * 2);
   }
 
-  // The backdrop: a deep green wash lit behind the frog and dark at the foot,
-  // with the reeds and the mist over it.
+  // A wide panel (a tablet or a phone on its side): the frog and the name on
+  // the left, everything to choose on the right, so both columns have room.
+  layoutWide(w, h) {
+    const pad = 20;
+    const gap = 26;
+    const colW = Math.min((w - gap) / 2, 340);
+    const leftX = w / 2 - colW / 2 - gap / 2;
+    const rightX = w / 2 + colW / 2 + gap / 2;
+    this.placeHelp(pad, pad, 0.9);
+    const startY = this.helpBox.y + this.helpBox.h + 12;
+    const avail = h - startY - pad;
+
+    // Left column: the frog, the name, the tagline and the best run.
+    const leftParts = [
+      ['hero', 170, 4],
+      ['title', 46, 0],
+      ['tag', 42, 10],
+      ['best', 38, 0]
+    ];
+    const lNeed = leftParts.reduce((n, p) => n + p[1] + p[2], 0);
+    const lk = Phaser.Math.Clamp(avail / lNeed, 0.5, 1);
+    let y = startY + Math.max(0, (avail - lNeed * lk) / 2);
+    const ls = {};
+    for (const [key, hgt, g] of leftParts) {
+      ls[key] = { top: y, mid: y + (hgt * lk) / 2, h: hgt * lk };
+      y += (hgt + g) * lk;
+    }
+    this.placeHero(leftX, ls.hero, lk);
+    this.placeTitle(leftX, ls.title, ls.tag, lk, colW);
+    this.placeBest(leftX, ls.best, lk, colW);
+
+    // Right column: the skins, the way in, the pair and the switch.
+    const rightParts = [
+      ['skinHead', 14, 2],
+      ['swatches', 40, 2],
+      ['skinName', 16, 12],
+      ['start', 56, 10],
+      ['pair', 58, 10],
+      ['tutHead', 14, 2],
+      ['tutorial', 38, 0]
+    ];
+    const rNeed = rightParts.reduce((n, p) => n + p[1] + p[2], 0);
+    const rk = Phaser.Math.Clamp(avail / rNeed, 0.5, 1);
+    y = startY + Math.max(0, (avail - rNeed * rk) / 2);
+    const rs = {};
+    for (const [key, hgt, g] of rightParts) {
+      rs[key] = { top: y, mid: y + (hgt * rk) / 2, h: hgt * rk };
+      y += (hgt + g) * rk;
+    }
+    this.placeSkins(rightX, rs.skinHead, rs.swatches, rs.skinName, rk, colW);
+    this.placeStart(rightX, rs.start, rk, colW);
+    this.placePair(rightX, rs.pair, rk, colW);
+    this.placeTutorial(rightX, rs.tutHead, rs.tutorial, rk, colW);
+  }
+
+  // The frog on its lily pad, inside a soft gold halo.
+  placeHero(cx, s) {
+    this.frogY = s.mid;
+    this.frog.setPosition(cx, s.mid).setScale((s.h * 0.98) / FROG_HERO_FRAME);
+    this.halo = { x: cx, y: s.mid - s.h * 0.02, r: s.h * 0.47 };
+    this.pad = { x: cx, y: s.mid + s.h * 0.28, w: s.h * 0.82, h: s.h * 0.2 };
+  }
+
+  // The name and the one line under it, both fitted to the column.
+  placeTitle(cx, sTitle, sTag, k, maxW) {
+    const size = Math.max(26, Math.round(44 * k));
+    this.title.setPosition(cx, sTitle.mid).setFontSize(`${size}px`);
+    if (this.title.width > maxW - 12) {
+      this.title.setFontSize(`${Math.max(22, Math.floor((size * (maxW - 12)) / this.title.width))}px`);
+    }
+    this.tag
+      .setPosition(cx, sTag.mid)
+      .setFontSize(`${Math.max(13, Math.round(15 * k))}px`)
+      .setWordWrapWidth(Math.min(maxW, 320));
+  }
+
+  placeBest(cx, s, k, maxW) {
+    this.best.setFontSize(`${Math.max(14, Math.round(17 * k))}px`);
+    const badge = 18 * k;
+    const w = Math.min(maxW, Math.max(this.best.width + badge + 46 * k, 168));
+    const h = s.h;
+    this.bestBox = { x: cx - w / 2, y: s.top, w, h };
+    const group = badge + 8 * k + this.best.width;
+    const x0 = cx - group / 2;
+    this.bestBadge.setPosition(x0 + badge / 2, s.mid).setDisplaySize(badge, badge);
+    this.best.setPosition(x0 + badge + 8 * k, s.mid);
+  }
+
+  placeSkins(cx, sHead, sRow, sName, k, maxW) {
+    this.skinHead.setPosition(cx, sHead.mid).setFontSize(`${Math.max(11, Math.round(11 * k))}px`).setLetterSpacing(1.8);
+    this.swatchR = Math.max(12, 15 * k);
+    this.swatchY = sRow.mid;
+    const step = Math.min(50 * k, (maxW - 24) / SKINS.length);
+    this.swatchXs = SKINS.map((_, i) => cx + (i - (SKINS.length - 1) / 2) * step);
+    this.skinName.setPosition(cx, sName.mid).setFontSize(`${Math.max(11, Math.round(12 * k))}px`).setLetterSpacing(1);
+  }
+
+  placeStart(cx, s, k, maxW) {
+    const w = Math.min(maxW, 296 * k);
+    this.startBox = { x: cx - w / 2, y: s.top, w, h: s.h };
+    this.start.setFontSize(`${Math.max(16, Math.round(19 * k))}px`);
+    const icon = s.h * 0.36;
+    const group = icon + 10 * k + this.start.width;
+    const x0 = cx - group / 2;
+    this.startIcon.setPosition(x0 + icon / 2, s.mid).setDisplaySize(icon, icon);
+    this.start.setPosition(x0 + icon + 10 * k, s.mid);
+  }
+
+  // The two rounded cards beside each other under the gold pill: the day's
+  // swamp and the records, each with its symbol, so both are found at a glance.
+  placePair(cx, s, k, maxW) {
+    const gap = 12 * k;
+    const w = Math.min((maxW - gap) / 2, 186 * k);
+    const h = s.h;
+    this.dailyBox = { x: cx - gap / 2 - w, y: s.top, w, h };
+    this.recordsBox = { x: cx + gap / 2, y: s.top, w, h };
+    const iconS = Math.max(17, 20 * k);
+    const nameSize = `${Math.max(13, Math.round(15 * k))}px`;
+    const subSize = `${Math.max(11, Math.round(12 * k))}px`;
+    // The day's swamp: its symbol and name on one line, today's best under.
+    const d = this.dailyBox;
+    this.dailyName.setFontSize(nameSize).setLetterSpacing(0.2);
+    const dw = iconS + 6 * k + this.dailyName.width;
+    const dx0 = d.x + d.w / 2 - dw / 2;
+    this.dailyIcon.setPosition(dx0 + iconS / 2, d.y + h * 0.36).setDisplaySize(iconS, iconS);
+    this.dailyName.setPosition(dx0 + iconS + 6 * k, d.y + h * 0.36).setOrigin(0, 0.5);
+    this.dailyBest.setPosition(d.x + d.w / 2, d.y + h * 0.74).setFontSize(subSize);
+    // The records: its symbol and name centred on the card.
+    const rc = this.recordsBox;
+    this.records.setFontSize(nameSize);
+    const rw = iconS + 6 * k + this.records.width;
+    const rx0 = rc.x + rc.w / 2 - rw / 2;
+    this.recordsIcon.setPosition(rx0 + iconS / 2, rc.y + h / 2).setDisplaySize(iconS, iconS);
+    this.records.setPosition(rx0 + iconS + 6 * k, rc.y + h / 2).setOrigin(0, 0.5);
+  }
+
+  placeTutorial(cx, sHead, sRow, k, maxW) {
+    this.tutHead.setPosition(cx, sHead.mid).setFontSize(`${Math.max(11, Math.round(11 * k))}px`).setLetterSpacing(1.8);
+    const w = Math.min(maxW, 220 * k);
+    const h = sRow.h;
+    const half = w / 2;
+    this.tutBoxes = [
+      { key: 'with', x: cx - half, y: sRow.top, w: half, h },
+      { key: 'skip', x: cx, y: sRow.top, w: half, h }
+    ];
+    const fs = `${Math.max(12, Math.round(14 * k))}px`;
+    this.tutWith.setPosition(cx - half / 2, sRow.mid).setFontSize(fs);
+    this.tutSkip.setPosition(cx + half / 2, sRow.mid).setFontSize(fs);
+  }
+
+  // The how-to-play pill in the top-left corner, clear of the column.
+  placeHelp(x, y, k) {
+    const h = Math.round(36 * Math.max(0.85, k));
+    this.helpText.setFontSize(`${Math.max(12, Math.round(13 * k))}px`);
+    const icon = h * 0.46;
+    const w = icon + 8 + this.helpText.width + 26;
+    this.helpBox = { x, y, w, h };
+    this.helpIcon.setPosition(x + 13 + icon / 2, y + h / 2).setDisplaySize(icon, icon);
+    this.helpText.setPosition(x + 13 + icon + 8, y + h / 2);
+  }
+
+  // The backdrop: deep green, lit behind the frog, with the darkest reeds at the
+  // foot so the words always stand on the calmest part of the screen.
   drawBackdrop() {
     const { w, h } = this;
     const g = this.backGfx;
     g.clear();
-    g.fillGradientStyle(0x1b3a2a, 0x1b3a2a, 0x07130e, 0x07130e, 1);
+    g.fillGradientStyle(0x14322a, 0x14322a, 0x07130e, 0x07130e, 1);
     g.fillRect(0, 0, w, h);
     g.fillStyle(0x2f7a52, 0.16);
-    g.fillCircle(w / 2, h * 0.26, Math.max(w, h) * 0.45);
-    g.fillStyle(0x08170f, 0.5);
+    g.fillCircle(w / 2, h * 0.26, Math.max(w, h) * 0.42);
+    g.fillStyle(0x06120c, 0.45);
     for (let i = 0; i < 9; i++) {
       const x = (i / 8) * w;
-      g.fillTriangle(x - 4, h, x + 4, h, x + (i % 2 ? 14 : -10), h - 40 - (i % 3) * 26);
-    }
-    for (const wisp of this.wisps) {
-      wisp.clear();
-      wisp.fillStyle(0xa8d8bc, 0.4);
-      wisp.fillEllipse(w / 2, h * 0.58, Math.max(w * 1.3, 420), 70);
-      wisp.fillEllipse(w * 0.3, h * 0.72, w, 50);
+      g.fillTriangle(x - 3, h, x + 3, h, x + (i % 2 ? 12 : -9), h - 34 - (i % 3) * 22);
     }
   }
 
-  // The frog's halo, and the lily pad it sits on, drawn under it.
+  // The frog's halo and the lily pad under it.
   drawHero() {
-    const halo = this.haloBox;
-    const pad = this.padBox;
+    const halo = this.halo;
+    const pad = this.pad;
     const g = this.haloGfx;
     g.clear();
     g.fillStyle(0x9fe3a0, 0.05);
     g.fillCircle(halo.x, halo.y, halo.r);
-    g.lineStyle(2, GOLD, 0.3);
+    g.lineStyle(2, GOLD, 0.28);
     g.strokeCircle(halo.x, halo.y, halo.r);
-    g.lineStyle(1.2, GOLD, 0.14);
-    g.strokeCircle(halo.x, halo.y, halo.r * 0.78);
     const p = this.padGfx;
     p.clear();
     p.fillStyle(0x2f7a3a, 1);
     p.fillEllipse(pad.x, pad.y, pad.w, pad.h);
-    p.lineStyle(2, 0x6cc23e, 0.6);
+    p.lineStyle(2, 0x6cc23e, 0.55);
     p.strokeEllipse(pad.x, pad.y, pad.w, pad.h);
-    // The pad's notch, cut in from its right, and the shadow on it.
-    p.fillStyle(0x0c1a14, 1);
-    p.fillTriangle(pad.x, pad.y, pad.x + pad.w * 0.3, pad.y - pad.h * 0.32, pad.x + pad.w * 0.3, pad.y + pad.h * 0.32);
-    p.fillStyle(0x0a1a12, 0.45);
+    p.fillStyle(0x0a1a12, 0.4);
     p.fillEllipse(pad.x, pad.y + 2, pad.w * 0.5, pad.h * 0.7);
   }
 
-  // The best run's card, ringed in gold once there is a best.
+  // The best run's chip: quiet until there is a best, gold once there is.
   drawBest() {
     const b = this.bestBox;
-    const g = this.bestGfx;
+    const g = this.cardGfx;
     g.clear();
     if (!b) return;
-    g.fillStyle(0x0e241a, 0.9);
+    g.fillStyle(0x0b1f18, 0.9);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(2, this.hasBest ? GOLD : 0x9fe3a0, this.hasBest ? 0.55 : 0.22);
+    g.lineStyle(1.5, this.hasBest ? GOLD : LINE, this.hasBest ? 0.55 : 0.18);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
-  // A round swatch for each skin: its colour and a mark of its pattern, ringed
-  // in gold when the frog wears it, and greyed under a lock until its rank has
-  // been reached. Under the row, the picker says the skin's name or the rank a
-  // locked one is waiting for.
+  // The two rounded cards beside each other: the day's swamp and the records.
+  drawCards() {
+    const g = this.cardGfx;
+    for (const c of [this.dailyBox, this.recordsBox]) {
+      if (!c) continue;
+      g.fillStyle(CARD, 0.95);
+      g.fillRoundedRect(c.x, c.y, c.w, c.h, 16);
+      g.lineStyle(1.5, LINE, 0.26);
+      g.strokeRoundedRect(c.x, c.y, c.w, c.h, 16);
+    }
+  }
+
+  // The gold start pill with a soft shadow under it.
+  drawButtons() {
+    const s = this.startBox;
+    const g = this.buttonGfx;
+    g.clear();
+    if (!s) return;
+    g.fillStyle(0x04100a, 0.45);
+    g.fillRoundedRect(s.x, s.y + 3, s.w, s.h, s.h / 2);
+    g.fillStyle(GOLD, 1);
+    g.fillRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
+    g.lineStyle(2, 0xfff0b0, 0.5);
+    g.strokeRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
+  }
+
+  // The tutorial switch: the chosen side in mint, the other plain.
+  drawTutorial() {
+    if (!this.tutBoxes) return;
+    const g = this.cardGfx;
+    const [a, b] = this.tutBoxes;
+    g.fillStyle(0x0e271d, 0.9);
+    g.fillRoundedRect(a.x, a.y, a.w + b.w, a.h, a.h / 2);
+    g.lineStyle(1.5, LINE, 0.2);
+    g.strokeRoundedRect(a.x, a.y, a.w + b.w, a.h, a.h / 2);
+    for (const box of this.tutBoxes) {
+      const on = box.key === 'with' ? this.lessonsOn : !this.lessonsOn;
+      if (!on) continue;
+      g.fillStyle(MINT, 0.16);
+      g.fillRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
+      g.lineStyle(1.5, MINT, 0.85);
+      g.strokeRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
+    }
+    this.tutWith.setColor(this.lessonsOn ? '#f2fbe9' : '#a7c9a4');
+    this.tutSkip.setColor(this.lessonsOn ? '#a7c9a4' : '#f2fbe9');
+  }
+
+  // A round swatch for each skin, with its pattern mark, ringed in gold when
+  // worn and greyed under a lock until its rank has been reached.
   drawSwatches() {
     if (!this.swatchXs) return;
     const worn = SKINS[this.picked] || SKINS[0];
     const g = this.swatchGfx;
-    const r = this.swatchR || 13;
+    const r = this.swatchR || 14;
     g.clear();
     SKINS.forEach((skin, i) => {
       const x = this.swatchXs[i];
       const y = this.swatchY;
       const earned = skin.rank <= this.bestRank;
       const on = skin === worn;
-      g.fillStyle(0x0e241a, 0.9);
-      g.fillCircle(x, y, r + 1.5);
-      g.fillStyle(earned ? skin.pal.body : 0x33443a, 1);
+      g.fillStyle(0x0e271d, 0.95);
+      g.fillCircle(x, y, r + 2);
+      g.fillStyle(earned ? skin.pal.body : 0x2c3d35, 1);
       g.fillCircle(x, y, r);
       if (earned) {
-        // The pattern the skin wears, as a small mark of its own.
         g.fillStyle(skin.pal.light, 0.85);
         g.fillCircle(x - r * 0.3, y - r * 0.32, r * 0.22);
         g.fillCircle(x + r * 0.34, y + r * 0.26, r * 0.17);
         g.fillStyle(skin.pal.dark, 0.5);
         g.fillCircle(x - r * 0.22, y + r * 0.44, r * 0.16);
       }
-      g.lineStyle(on ? 3 : 1.5, on ? GOLD : 0x9fe3a0, on ? 0.95 : earned ? 0.4 : 0.16);
-      g.strokeCircle(x, y, on ? r + 4 : r + 1.5);
+      g.lineStyle(on ? 3 : 1.5, on ? GOLD : LINE, on ? 0.95 : earned ? 0.35 : 0.14);
+      g.strokeCircle(x, y, on ? r + 4 : r + 2);
     });
-    // A lock over every skin that has not been earned, with the rank it waits
-    // for said under the row.
     this.locks.forEach((lock, i) => {
       lock.setVisible(SKINS[i].rank > this.bestRank).setPosition(this.swatchXs[i], this.swatchY);
     });
-    this.skinLabel
-      .setText(
-        worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`
-      )
-      .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a8c8a4');
+    this.skinName
+      .setText(worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`)
+      .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a7c9a4');
   }
 
-  // The hairlines of the screen: a gold tick either side of the line above the
-  // name, which sets the name as a lockup; one under the tagline that closes it,
-  // and one above the controls at the foot that opens them. They are faint, so they
-  // part the screen without ruling over the words.
-  drawRules() {
-    const g = this.ruleGfx;
-    g.clear();
-    if (!this.ruleY) return;
-    const r = this.ruleY;
-    const half = Math.min(130, this.w * 0.33);
-    g.fillStyle(GOLD, 0.24);
-    g.fillRect(this.w / 2 - half, r.top, half * 2, 1);
-    g.fillStyle(0x9fe3a0, 0.16);
-    g.fillRect(this.w / 2 - half, r.bottom, half * 2, 1);
-    // A small gold tick either side of the kicker, so that line reads as part of
-    // the name above it rather than as a stray word.
-    if (this.kicker && this.kicker.y) {
-      const gap = this.kicker.width / 2 + 12;
-      const tick = Math.max(8, Math.min(16, this.w * 0.04));
-      g.fillStyle(GOLD, 0.45);
-      g.fillRect(this.w / 2 - gap - tick, this.kicker.y - 0.75, tick, 1.5);
-      g.fillRect(this.w / 2 + gap, this.kicker.y - 0.75, tick, 1.5);
-    }
-  }
-
-  // The gold pill into the swamp, the Daily Swamp pill under it, and the
-  // records pill under that.
-  drawButtons() {
-    const s = this.startBox;
-    const d = this.dailyBox;
-    const r = this.recordsBox;
-    // The glow behind the gold pill, wider than it and fading out, so the way in
-    // is lit without the pill's words ever losing their dark green.
-    const sg = this.startGlow;
-    sg.clear();
-    if (s) {
-      sg.fillStyle(GOLD, 0.14);
-      sg.fillRoundedRect(s.x - 10, s.y - 10, s.w + 20, s.h + 20, (s.h + 20) / 2);
-      sg.lineStyle(2, GOLD, 0.3);
-      sg.strokeRoundedRect(s.x - 5, s.y - 5, s.w + 10, s.h + 10, (s.h + 10) / 2);
-    }
-    const g = this.buttonGfx;
-    g.clear();
-    if (!s || !r) return;
-    g.fillStyle(0x06120c, 0.5);
-    g.fillRoundedRect(s.x, s.y + 4, s.w, s.h, s.h / 2);
-    g.fillStyle(GOLD, 1);
-    g.fillRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
-    g.lineStyle(2, 0xfff0b0, 0.5);
-    g.strokeRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
-    // The day's swamp, in the swamp's greens with its corners cut square, so it
-    // reads as a second way in rather than another gold start.
-    if (d) {
-      g.fillStyle(0x1d4a38, 0.95);
-      g.fillRoundedRect(d.x, d.y, d.w, d.h, 14);
-      g.lineStyle(2, 0x9fe3a0, 0.5);
-      g.strokeRoundedRect(d.x, d.y, d.w, d.h, 14);
-    }
-    g.fillStyle(0x14382c, 0.9);
-    g.fillRoundedRect(r.x, r.y, r.w, r.h, r.h / 2);
-    g.lineStyle(2, 0x9fe3a0, 0.4);
-    g.strokeRoundedRect(r.x, r.y, r.w, r.h, r.h / 2);
-  }
-
-  // The round how-to-play button in the top-right corner, in the swamp's own
-  // greens and gold, so it reads as part of the screen.
+  // The how-to-play pill: quiet, so it is found without pulling the eye.
   drawHelp() {
-    const g = this.helpGfx;
-    g.clear();
-    if (this.helpX === undefined) return;
-    g.fillStyle(0x06120c, 0.45);
-    g.fillCircle(this.helpX, this.helpY + 2, 22);
-    g.fillStyle(0x1d3b33, 0.95);
-    g.fillCircle(this.helpX, this.helpY, 22);
-    g.lineStyle(2, 0x9fe3a0, 0.55);
-    g.strokeCircle(this.helpX, this.helpY, 22);
+    const b = this.helpBox;
+    const g = this.buttonGfx;
+    if (!b) return;
+    g.fillStyle(0x0e271d, 0.85);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    g.lineStyle(1.5, LINE, 0.28);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 }
