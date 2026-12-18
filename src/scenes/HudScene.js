@@ -2,7 +2,7 @@
 // the on-screen controls. Keys and touch both write the same intent.
 import { intent, isTouch, uiScale, controlLayout, onControl, onPauseButton } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
-import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
+import { UPGRADES, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
 import { frogTexture } from '../scores.js';
@@ -14,6 +14,7 @@ import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
 import { fitCamera } from '../sharp.js';
 import { tutorialOn } from '../tutorial.js';
+import { BOSS_BOON_MAX } from '../creatures.js';
 
 // The minimap's square, small enough to leave the swamp the screen while it is
 // still a map of what is close by.
@@ -481,10 +482,15 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The tongue upgrades and the longer hop, then the firefly lure, each on its
-    // own row.
-    this.rows = [...UPGRADES, { key: 'lure', label: LURE_LABEL }].map((u) => ({
+    // The tongue upgrades, the hop and Iron hide, then the firefly lure, each
+    // on its own row. Every upgrade carries the most levels its track has, and
+    // the lure its own.
+    this.rows = [
+      ...UPGRADES.map((u) => ({ key: u.key, label: u.label, max: u.max })),
+      { key: 'lure', label: LURE_LABEL, max: MAX_LURE }
+    ].map((u) => ({
       key: u.key,
+      max: u.max,
       y: 0,
       label: this.add
         .text(0, 0, u.label, { fontFamily: FONT, fontSize: '16px', color: '#e8f6e2' })
@@ -512,6 +518,7 @@ export class HudScene extends Phaser.Scene {
     this.key4 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR);
     this.key5 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE);
     this.key6 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SIX);
+    this.key7 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SEVEN);
     this.keyDive = kb.addKey('C');
     this.keyMute = kb.addKey('M');
     this.keyHelp = kb.addKey('H');
@@ -1145,7 +1152,8 @@ export class HudScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(this.key3),
       Phaser.Input.Keyboard.JustDown(this.key4),
       Phaser.Input.Keyboard.JustDown(this.key5),
-      Phaser.Input.Keyboard.JustDown(this.key6)
+      Phaser.Input.Keyboard.JustDown(this.key6),
+      Phaser.Input.Keyboard.JustDown(this.key7)
     ];
 
     if (pause) this.togglePause();
@@ -1322,6 +1330,20 @@ export class HudScene extends Phaser.Scene {
       this.bossBar.fillRoundedRect(this.mapX, this.bossY, this.mapSize, 10 * ui, 4 * ui);
       this.bossBar.fillStyle(0xc0462e, 1);
       this.bossBar.fillRect(this.mapX, this.bossY, this.mapSize * health, 10 * ui);
+      // The boons it has learned, one small gold pip for each, in a row over its
+      // bar: a bullfrog past level 100 that is quicker on its feet, shorter in
+      // its rest or wider in its croak shows it at a glance, and all of them fit
+      // the width of the bar however many it has learned.
+      const taught = swamp.registry ? swamp.registry.get('bossBoons') : null;
+      const boons = Array.isArray(taught) ? Math.min(taught.length, BOSS_BOON_MAX) : 0;
+      if (boons > 0) {
+        const gap = this.mapSize / BOSS_BOON_MAX;
+        const r = Math.max(1.2, gap * 0.38);
+        this.bossBar.fillStyle(0xf2c230, 0.95);
+        for (let i = 0; i < boons; i++) {
+          this.bossBar.fillCircle(this.mapX + gap * (i + 0.5), this.bossY - 7 * ui, r);
+        }
+      }
       // Its level stays beside the bar even when the map is put away: the level
       // is the fight, and the map is only the swamp around it.
       this.bossLv.setText(`Lv ${boss.level}`).setVisible(!paused && !over);
@@ -1380,7 +1402,12 @@ export class HudScene extends Phaser.Scene {
       const r = Math.min(this.w, viewH) / 2 - 48 * gu;
       const x = cx + Math.cos(a) * r;
       const y = cy + Math.sin(a) * r;
-      this.guide.fillStyle(0xf2c230, 0.85);
+      // A hunting bullfrog wears a red arrow and a skull, told apart from the
+      // gold crown that points at the one that is only roaming.
+      const hunting = !!boss.hunter;
+      const tone = hunting ? 0xff5a4a : 0xf2c230;
+      const mark = hunting ? 'icon-skull' : 'icon-crown';
+      this.guide.fillStyle(tone, hunting ? 0.95 : 0.85);
       this.guide.fillTriangle(
         x + Math.cos(a) * 15 * gu,
         y + Math.sin(a) * 15 * gu,
@@ -1389,7 +1416,9 @@ export class HudScene extends Phaser.Scene {
         x + Math.cos(a - 2.5) * 12 * gu,
         y + Math.sin(a - 2.5) * 12 * gu
       );
+      if (this.guideIcon.texture.key !== mark) this.guideIcon.setTexture(mark);
       this.guideIcon
+        .setTint(tone)
         .setPosition(x - Math.cos(a) * 20 * gu, y - Math.sin(a) * 20 * gu)
         .setDisplaySize(18 * gu, 18 * gu)
         .setVisible(true);
@@ -1528,7 +1557,7 @@ export class HudScene extends Phaser.Scene {
       this.msgSub.setText(
         this.touch
           ? 'Tap a row to buy it.\nThe X closes the card.'
-          : 'Press 1 to 6 to buy it.\nP or Esc closes the card.'
+          : 'Press 1 to 7 to buy it.\nP or Esc closes the card.'
       );
     }
     this.renderSummary(st, over);
@@ -1620,24 +1649,32 @@ export class HudScene extends Phaser.Scene {
     if (menu) {
       this.gemLine.setText(String(st.gems));
       this.rows.forEach((row) => {
-        // The lure is its own track, with its own level and cost.
+        // Every row carries the most levels its own track has: the lure its own,
+        // the stronger lash five, every other upgrade three.
         const isLure = row.key === 'lure';
         const level = isLure ? st.lure : st.upgrades[row.key];
-        const max = isLure ? MAX_LURE : MAX_LEVEL;
+        const max = row.max;
         const u = this.menuK || 1;
+        // The room the pips have is what is left between the row's name and its
+        // price: a track with more pips (the stronger lash has five) draws them
+        // closer together and a little smaller, so no row ever reaches its price
+        // on any screen.
+        const room = Math.max(0, row.cost.x - row.cost.width - 12 * u - this.pipX);
+        const rad = Math.min(7 * u, room / Math.max(1, 2 * max));
+        const gap = max > 1 ? Math.min(24 * u, (room - 2 * rad) / (max - 1)) : 0;
         for (let j = 0; j < max; j++) {
-          const px = this.pipX + j * 24 * u;
+          const px = this.pipX + j * gap;
           if (j < level) {
             this.pips.fillStyle(isLure ? 0xfff27a : 0x7ef0c0, 1);
-            this.pips.fillCircle(px, row.y, 7 * u);
+            this.pips.fillCircle(px, row.y, rad);
             this.pips.fillStyle(0xffffff, 0.5);
-            this.pips.fillCircle(px - 2 * u, row.y - 2 * u, 2.2 * u);
+            this.pips.fillCircle(px - rad * 0.28, row.y - rad * 0.28, rad * 0.31);
           } else {
             this.pips.lineStyle(1.5, isLure ? 0xfff27a : 0x7ef0c0, 0.4);
-            this.pips.strokeCircle(px, row.y, 6 * u);
+            this.pips.strokeCircle(px, row.y, rad * 0.86);
           }
         }
-        const cost = isLure ? lureCost(level) : upgradeCost(level);
+        const cost = isLure ? lureCost(level) : upgradeCost(level, row.key);
         row.cost.setText(level >= max ? 'Max' : `${cost} gems`);
         row.cost.setAlpha(level >= max || st.gems >= cost ? 1 : 0.45);
       });

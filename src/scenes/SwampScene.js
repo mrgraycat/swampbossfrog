@@ -35,18 +35,22 @@ import {
   spawnMosquitoes,
   addMosquito,
   MOSQUITO_PER_CLOUD,
-  LASH_DRAG
+  MOSQUITO_CLOUDS,
+  spawnMosquitoCloud,
+  LASH_DRAG,
+  bossUnlock,
+  predatorRefill
 } from '../creatures.js';
-import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin } from '../scores.js';
+import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
 import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
-import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
+import { maxLevelOf, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
-import { dailySeed, saveDaily } from '../daily.js';
+import { dailySeed, saveDaily, snapshotDaily, restoreDaily } from '../daily.js';
 import { requestReward } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
@@ -84,14 +88,36 @@ const HOP_WAKE = 0.22;
 const HOP_UP_SPEED = 0.2;
 const HOP_UP_TIME = 0.03;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
-// Every level the frog reaches brings a few more of these, so the swamp grows
-// harder as the run goes on; the food it feeds on grows too, but far slower, so
-// the swamp still feeds everyone. The herons, the worst of them, stop at eight.
+// Every level the frog reaches brings more of these, so the swamp grows harder
+// as the run goes on; the food it feeds on grows too, but far slower, so the
+// swamp still feeds everyone. The herons, the worst of them, stop at eight.
 const PREDATOR_KINDS = new Set(['leech', 'snake', 'gator', 'turtle', 'heron']);
-const FOOD_KINDS = new Set(['fly', 'dragonfly', 'firefly', 'beetle']);
-const PREDATOR_GROWTH = 0.01;
-const FOOD_GROWTH = 0.005;
-const HERON_MAX = 8;
+// How many of each creature the swamp holds, and how much more every level
+// brings: every kind grows at its own small rate from the count the swamp has
+// always held and stops at its own cap, so the swamp fills in a controlled order
+// as the levels climb and never overflows what a phone can step. Food grows far
+// slower than the predators — it is the healing supply, so if it kept pace the
+// swamp would never get harder — and the night's fireflies slower still. The
+// leeches grow least of the predators: they are the one kind that bites in the
+// deep water, where the frog swims at 74 px/s.
+const SWAMP_GROWTH = {
+  fly: { rate: 0.004, max: 360 },
+  dragonfly: { rate: 0.005, max: 130 },
+  firefly: { rate: 0.004, max: 104 },
+  nightFirefly: { rate: 0.003, max: 144 },
+  beetle: { rate: 0.003, max: 32 },
+  leech: { rate: 0.006, max: 160 },
+  snake: { rate: 0.01, max: 100 },
+  gator: { rate: 0.012, max: 90 },
+  turtle: { rate: 0.01, max: 40 },
+  heron: { rate: 0.02, max: 8 },
+  mosquito: { rate: 0.008, max: 12 }
+};
+// A new level's swamp arrives at once rather than a minute later: up to six
+// creatures of the kinds below their new count, each at least 400 px from the
+// frog, so the new weight is there when the fight ends and never an ambush.
+const TOPUP_MOST = 6;
+const TOPUP_CLEAR = 400;
 const PHASE_SECONDS = 120;
 const FADE_MS = 4000;
 const NIGHT_FIREFLIES = 112;
@@ -120,22 +146,38 @@ const CHAIN_MAX = 5;
 // Rivals in different colours, and the seconds before a felled duck comes back.
 const RIVAL_VARIANTS = [0, 1, 2];
 const DUCK_RETURN = 25;
+// Seconds before food comes back once it is eaten. Predators come back on the
+// same three seconds at first and faster as the levels climb (creatures.js
+// `predatorRefill`).
 const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot: long
 // enough has to pass to count down, but it comes back quickly.
 const BOSS_RETURN = 10;
-// Each level the frog grows a little, up to a cap of its own, and its health tops
-// out higher, up to a cap too. The health is not refilled when a level ends: the
-// frog has to regain it before the next. Its art is drawn at twice the size it is
-// shown at, so it stays sharp.
+// Each level the frog grows a little, up to a cap of its own, and its health
+// climbs at every level with no top-out at all: ten more a level while it grows
+// at first (a hundred at level 1, two hundred and twenty from level 13) and four
+// more every level after that, forever. The health is not refilled when a level
+// ends: the frog has to regain it before the next. Its art is drawn at twice the
+// size it is shown at, so it stays sharp.
 const FROG_HEALTH = 10;
 const FROG_HEALTH_MAX = 220;
-const maxHealthFor = (level) => Math.min(100 + FROG_HEALTH * (level - 1), FROG_HEALTH_MAX);
+const FROG_HEALTH_LEVEL = 13;
+const FROG_HEALTH_STEP = 4;
+const maxHealthFor = (level) =>
+  Math.min(100 + FROG_HEALTH * (level - 1), FROG_HEALTH_MAX) +
+  Math.max(0, level - FROG_HEALTH_LEVEL) * FROG_HEALTH_STEP;
 // Snapping turtles walk the mud and moss very slowly.
 const TURTLES = 15;
-// A healing lily opens in the shallows now and then, one at a time.
-const BLOOM_HEAL = 30;
+// A healing lily opens in the shallows now and then, one at a time. Its heal is
+// a share of the frog's maximum health, as every heal in the swamp is.
+const BLOOM_HEAL = 0.2;
 const BLOOM_RETURN = [14, 26];
+// Felling the bullfrog gives back a fifth of the frog's health: a small reward
+// top-up after the fight, never a full reset on its own, so food still matters.
+const BOSS_HEAL = 0.2;
+// Iron hide: every level of the bought hide takes this much off every hit the
+// frog takes, five per cent a level and fifteen at most, whoever it comes from.
+const HIDE_STEP = 0.05;
 // Down to the last life, a golden lily opens somewhere in the water, and picking
 // it gives a life back. It opens one to four screens from the frog's spot, so it
 // is out of sight and in water it has to be searched for: nothing ever points
@@ -205,9 +247,11 @@ export class SwampScene extends Phaser.Scene {
       best: loadBest(),
       newBest: false,
       // Gems and the upgrades bought with them last for this run only, and the
-      // bonus gems a reward saved for it are spent with them.
+      // bonus gems a reward saved for it are spent with them. A run carried
+      // across a life keeps its upgrades; a track it does not have yet (Iron
+      // hide, added after a run may have begun) starts at nothing.
       gems: (this.registry.get('gems') || 0) + bonus,
-      upgrades: this.registry.get('upgrades') || { reach: 0, return: 0, grab: 0, bite: 0, hop: 0 },
+      upgrades: { reach: 0, return: 0, grab: 0, bite: 0, hop: 0, hide: 0, ...(this.registry.get('upgrades') || {}) },
       // What the run is tallied as, for the summary when the frog dies.
       gemsFound: 0,
       eaten: 0,
@@ -289,6 +333,10 @@ export class SwampScene extends Phaser.Scene {
     this.rideLog = null;
     this.ride = 0;
     this.spawnTimer = 0;
+    this.predatorTimer = 0;
+    // What a finished run wrote into the records, kept while the heart by ad
+    // can still be taken, so a run revived is counted once, at its own end.
+    this.recordUndo = null;
     this.duckReturn = 0;
     this.bossTimer = 0;
     // Whether the bullfrog of this level has been in sight yet: the challenge of
@@ -677,18 +725,15 @@ export class SwampScene extends Phaser.Scene {
     this.physics.add.collider(this.frog, this.obstacles);
   }
 
-  // How many of a creature the swamp holds: every level the frog reaches brings
-  // a few more predators with it, and a little more food, so the swamp is harder
-  // the higher the run goes without ever starving the frog. The herons stop at 8.
+  // How many of a creature the swamp holds at the level the run has reached:
+  // its own rate on its own base count, stopped at its own cap, all of it the one
+  // table above. Anything not in the table (the rivals, the duck and her
+  // ducklings) keeps the number it always had.
   kindCount(kind, count) {
     const level = this.state ? this.state.bossLevel || 1 : 1;
-    const grow = level - 1;
-    if (PREDATOR_KINDS.has(kind)) {
-      const n = Math.round(count * (1 + PREDATOR_GROWTH * grow));
-      return kind === 'heron' ? Math.min(n, HERON_MAX) : n;
-    }
-    if (FOOD_KINDS.has(kind)) return Math.round(count * (1 + FOOD_GROWTH * grow));
-    return count;
+    const grow = SWAMP_GROWTH[kind];
+    if (!grow) return count;
+    return Math.min(grow.max, Math.round(count * (1 + grow.rate * (level - 1))));
   }
 
   // Everything the swamp holds: the food it lives on, and the predators that
@@ -741,8 +786,39 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ALL_GROUND, { ...spawn, r: 200 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
-    // Clouds of mosquitoes hang over the shallows.
-    spawnMosquitoes(this);
+    // Clouds of mosquitoes hang over the shallows: more of them as the levels
+    // climb, each cloud still the band of ten it always was.
+    spawnMosquitoes(this, this.kindCount('mosquito', MOSQUITO_CLOUDS));
+  }
+
+  // A new level's swamp arrives at once rather than a minute later: up to six
+  // creatures of the kinds that are below their new count are brought in, each
+  // at least 400 px from the frog, and a new cloud of mosquitoes drifts in if
+  // the level asks for one. Nothing is brought in while the guided first run
+  // keeps the predators away but the food.
+  topUpSwamp() {
+    const away = this.predatorsAway();
+    const kinds = PLAN.map((p) => ({ kind: p.kind, on: p.on, want: this.kindCount(p.kind, p.count) }));
+    kinds.push({ kind: 'turtle', on: ALL_GROUND, want: this.kindCount('turtle', TURTLES) });
+    for (let i = 0; i < TOPUP_MOST; i++) {
+      const short = kinds.filter((s) => {
+        if (away && PREDATOR_KINDS.has(s.kind)) return false;
+        return this.creatures.filter((c) => c.kind === s.kind).length < s.want;
+      });
+      if (!short.length) break;
+      const s = short[Math.floor(Math.random() * short.length)];
+      const avoid = { x: this.frog.x, y: this.frog.y, r: TOPUP_CLEAR };
+      const p = randomPoint(this.terrain, s.on, avoid);
+      if (!p) continue;
+      this.creatures.push(
+        s.kind === 'turtle' ? spawnTurtle(this, p.x, p.y) : createCreature(this, s.kind, p.x, p.y)
+      );
+    }
+    if (away) return;
+    const clouds = this.kindCount('mosquito', MOSQUITO_CLOUDS);
+    while (this.mosquitoClouds && this.mosquitoClouds.length < clouds) {
+      if (!spawnMosquitoCloud(this)) break;
+    }
   }
 
   // True while the guided first run keeps every predator away: until the lesson
@@ -891,33 +967,41 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // Food and predators come back as they are eaten or killed, so the swamp
-  // never empties. Food returns anywhere, but a predator never appears by the frog.
-  // While the guided first run keeps the predators away, only the food comes back.
+  // never empties. Food returns anywhere every three seconds, but a predator
+  // never appears by the frog, and the predators come back faster as the levels
+  // climb so the swamp keeps the weight the level gave it. While the guided
+  // first run keeps the predators away, only the food comes back.
   respawnCreatures(dt) {
     this.spawnTimer -= dt;
-    if (this.spawnTimer > 0) return;
-    this.spawnTimer = RESPAWN_SECONDS;
+    this.predatorTimer -= dt;
+    const foodDue = this.spawnTimer <= 0;
+    const predatorDue = this.predatorTimer <= 0;
+    if (!foodDue && !predatorDue) return;
+    if (foodDue) this.spawnTimer = RESPAWN_SECONDS;
+    if (predatorDue) this.predatorTimer = predatorRefill(this.state.bossLevel);
     const away = this.predatorsAway();
     for (const { kind, count, on } of PLAN) {
-      if (away && PREDATOR_KINDS.has(kind)) continue;
+      const beast = PREDATOR_KINDS.has(kind);
+      if (beast ? !predatorDue || away : !foodDue) continue;
       if (this.creatures.filter((c) => c.kind === kind).length >= this.kindCount(kind, count)) continue;
-      const food = kind === 'fly' || kind === 'dragonfly' || kind === 'firefly' || kind === 'beetle';
-      const avoid = food ? null : { x: this.frog.x, y: this.frog.y, r: 380 };
+      const avoid = beast ? { x: this.frog.x, y: this.frog.y, r: 380 } : null;
       const p = randomPoint(this.terrain, on, avoid);
       if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
     }
     // Turtles keep to their own number, and never appear by the frog.
-    if (!away && this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
+    if (predatorDue && !away && this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
       const p = randomPoint(this.terrain, ALL_GROUND, { x: this.frog.x, y: this.frog.y, r: 380 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
     // A rival frog taken by a predator is replaced by another one, until the
     // swamp is as busy with them as it started.
-    const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
-    const wanted = RIVAL_VARIANTS.length * 8;
-    if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
+    if (foodDue) {
+      const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
+      const wanted = RIVAL_VARIANTS.length * 8;
+      if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
+    }
     // A mosquito cloud thickens back up as its numbers are swept up.
-    if (away) return;
+    if (!foodDue || away) return;
     for (const cloud of this.mosquitoClouds || []) {
       const n = this.creatures.filter((c) => c.kind === 'mosquito' && c.cloud === cloud).length;
       if (n < MOSQUITO_PER_CLOUD) addMosquito(this, cloud);
@@ -936,11 +1020,6 @@ export class SwampScene extends Phaser.Scene {
     this.creatures.push(this.boss);
     // It arrives croaking, so the boss is heard before it is seen.
     sfx.croak();
-    if (this.boss.hunter) {
-      this.time.delayedCall(600, () => {
-        this.say('The bullfrog has become a hunter: it will find you.', 7);
-      });
-    }
     return true;
   }
 
@@ -952,6 +1031,9 @@ export class SwampScene extends Phaser.Scene {
     // The swamp opens up as the frog grows: the view eases back to match its
     // new size, so the frog never starts taking up more of the screen.
     this.pullView();
+    // The new level's swamp arrives at once, so its weight is there when the
+    // fight ends rather than a minute later.
+    this.topUpSwamp();
   }
 
   // Eases the camera to the zoom the frog's new size asks for. The frog is
@@ -977,6 +1059,9 @@ export class SwampScene extends Phaser.Scene {
   bossDefeated() {
     this.boss = null;
     this.bossTimer = BOSS_RETURN;
+    // Felling it gives back a fifth of the frog's health: a small top-up to
+    // carry into the next level, never a full reset on its own.
+    this.heal(BOSS_HEAL);
     // The challenge of felling the bullfrog is decided by the felling itself:
     // from the water it is done, from the land it is quietly lost.
     const ch = this.challenge;
@@ -985,6 +1070,10 @@ export class SwampScene extends Phaser.Scene {
       else this.failChallenge();
     }
     this.state.bossLevel += 1;
+    // What the new level teaches the bullfrog, if anything, is said as the level
+    // begins, so nothing new ever comes at the frog unannounced.
+    const news = bossUnlock(this.state.bossLevel);
+    if (news) this.time.delayedCall(1200, () => this.say(news, 7));
     // A new level of the swamp begins, and with it a new challenge.
     this.newChallenge();
     // Felling the bullfrog is the guided first run's last lesson done.
@@ -1736,7 +1825,8 @@ export class SwampScene extends Phaser.Scene {
   }
 
   spawnNightFireflies() {
-    for (let i = 0; i < NIGHT_FIREFLIES; i++) {
+    const n = this.kindCount('nightFirefly', NIGHT_FIREFLIES);
+    for (let i = 0; i < n; i++) {
       const p = randomPoint(this.terrain, ALL_GROUND);
       if (!p) continue;
       const c = createCreature(this, 'firefly', p.x, p.y);
@@ -1751,6 +1841,9 @@ export class SwampScene extends Phaser.Scene {
   // bought at the pause screen adds to every leap, wound or not.
   hop(wound = 0) {
     if (this.hopCool > 0 || this.hopTimer > 0 || this.state.over) return;
+    // A hop breaks the bullfrog's pull at once, so a frog caught on its tongue
+    // can jump free of it.
+    if (this.boss && this.boss.drag) this.boss.drag = null;
     const m = intent.move;
     const up = this.state.upgrades.hop || 0;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
@@ -1898,10 +1991,10 @@ export class SwampScene extends Phaser.Scene {
   pickBloom(sprite) {
     this.bloom = null;
     this.bloomTimer = Phaser.Math.Between(BLOOM_RETURN[0], BLOOM_RETURN[1]);
-    this.heal(BLOOM_HEAL);
+    const gained = this.heal(BLOOM_HEAL);
     haptic('chime');
     sfx.chime();
-    this.popText(sprite.x, sprite.y, `+${BLOOM_HEAL}`);
+    if (gained >= 1) this.popText(sprite.x, sprite.y, `+${Math.round(gained)}`);
     // The picked flower closes and sinks out of sight.
     this.tweens.killTweensOf(sprite);
     this.tweens.add({
@@ -2046,13 +2139,14 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The pause screen spends gems on one upgrade, if it has a level left and the
-  // run can pay for it.
+  // run can pay for it. Every track has its own number of levels, and its own
+  // price for the next.
   buyUpgrade(key) {
     const st = this.state;
     if (st.over || !st.paused) return;
     const level = st.upgrades[key];
-    if (level === undefined || level >= MAX_LEVEL) return;
-    const cost = upgradeCost(level);
+    if (level === undefined || level >= maxLevelOf(key)) return;
+    const cost = upgradeCost(level, key);
     if (st.gems < cost) return;
     st.gems -= cost;
     st.upgrades[key] = level + 1;
@@ -2257,15 +2351,27 @@ export class SwampScene extends Phaser.Scene {
     this.damage(n);
   }
 
+  // Every hit the frog takes comes through here — a predator's bite, the
+  // bullfrog's blows, the shockwave, the mosquitoes and its own breath running
+  // out — and Iron hide takes a little off each of them: five per cent a level
+  // of the hide, fifteen at most.
   damage(n) {
     const st = this.state;
     if (st.over || st.continuing) return;
-    st.health = Math.max(0, st.health - n);
+    const hide = Math.max(0, (st.upgrades && st.upgrades.hide) || 0);
+    st.health = Math.max(0, st.health - n * (1 - HIDE_STEP * hide));
     if (st.health <= 0) this.die();
   }
 
-  heal(n) {
-    this.state.health = Math.min(this.state.maxHealth, this.state.health + n);
+  // A heal, given as a share of the frog's maximum health: the same mouthful
+  // gives back the same slice of the bar however big the frog grows, and any
+  // food heals all the way towards a full bar — there is no cap, and no share
+  // is ever too small to count. Returns the health it gave back.
+  heal(share) {
+    const st = this.state;
+    const before = st.health;
+    st.health = Math.min(st.maxHealth, before + st.maxHealth * share);
+    return st.health - before;
   }
 
   award(points, x, y) {
@@ -2328,6 +2434,10 @@ export class SwampScene extends Phaser.Scene {
     // When the run ended, so the summary can leave a moment for a thumb to come
     // off the lash, hop or dive button before anything on it answers.
     st.overAt = this.time.now;
+    // What the run is about to write into the records is kept as it was, so a
+    // heart given back later takes the run out again: a run revived carries on
+    // and is counted once, at its own end, never once for each death.
+    this.recordUndo = { scores: snapshotScores(), daily: snapshotDaily() };
     // A score above the stored best becomes the new best, kept on the device.
     st.newBest = st.score > st.best;
     if (st.newBest) {
@@ -2402,11 +2512,27 @@ export class SwampScene extends Phaser.Scene {
     } else if (kind === 'gems') this.state.bonusUsed = true;
   }
 
+  // A heart was given back, so the run written into the records when it fell
+  // goes on instead: the records, the best and the history are put back exactly
+  // as they were before it ended, and the run is counted once, at its own end.
+  undoRecord() {
+    const undo = this.recordUndo;
+    this.recordUndo = null;
+    if (!undo) return;
+    restoreScores(undo.scores);
+    restoreDaily(undo.daily);
+  }
+
   // A heart was given back: the run carries on from this swamp with its score,
   // its gems, its upgrades and the bullfrog's level, with full health. The frog
   // comes back where it died, so it stands up again out of the water it fell in.
   revive() {
     const st = this.state;
+    // The tally it wrote when it fell is taken back out of the records first,
+    // and the best it is beating is read again, so the run that carries on is
+    // counted once and still marks the new best it sets when it really ends.
+    this.undoRecord();
+    st.best = loadBest();
     this.registry.set('lives', 1);
     this.registry.set('bossLevel', st.bossLevel);
     // The heart given back is spent for the rest of this run, however many lives

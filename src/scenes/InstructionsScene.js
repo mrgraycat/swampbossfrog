@@ -33,32 +33,60 @@ const PAGES = [
       'Taking out the boss frog raises the level. It comes back ten seconds ' +
       'later, far across the swamp, bigger than the one you felled and in another ' +
       'colour.\n\n' +
-      'Each level brings more predators and more food.\n\n' +
+      'Each level brings more predators and more food. Every bite takes a slice ' +
+      'of your health, so nothing can ever take you in one hit.\n\n' +
       'Every bullfrog you take out grows you: a little bigger, a higher health ' +
-      'cap, and a lash that bites harder every five levels. Bugs only heal you, ' +
-      'and your health is not refilled when a level ends, so heal before the ' +
-      'next fight.\n\n' +
+      'bar at every level with no top-out, and a lash that bites harder every ' +
+      'five levels. Eating only heals ' +
+      'you: everything you swallow gives back a share of your health, the ' +
+      'bigger and rarer the meal the more it gives, and enough of it heals you ' +
+      'all the way back to a full bar. Your health is not refilled when a level ' +
+      'ends, so heal before the next fight.\n\n' +
       'Each level also sets one short goal: finish it and you get gems at once, ' +
       'and miss it and the swamp moves on.'
   },
   {
     title: 'The boss frog',
     body:
-      'Its health is counted in tongue lashes: ten at level 1, two more for ' +
-      'every level after it, and four more for each level of Stronger lash. A ' +
-      'fresh frog needs about ten lashes at level 1, and a maxed lash still ' +
-      'about ten at level 50.\n\n' +
-      'Its bite takes about an eighth of your health and its lash a tenth, so it ' +
-      'keeps pace as you grow. A wound lash lands twice as hard.\n\n' +
-      'From level 5 it walks onto the land after you. From level 10 it winds and ' +
-      'lashes a tongue of its own: hop, dive or slip into a bush to be missed. ' +
-      'After every lash it must charge again before the next, so you always get ' +
-      'a moment to get clear. Every hit you land on it is answered at once: it ' +
-      'turns and fights straight back.\n\n' +
-      'From 20 it leaps twice. From 25 it hunts you down across the whole ' +
-      'swamp. From 30 its croak is wider, and its tongue grows longer every ' +
-      'level. Past level 20 it only grows stronger and tougher with every ' +
-      'level, with no top-out.'
+      'Its health is counted in your own quick lashes rather than in points: ' +
+      'about eight to fell at level 1, and more at every step as the levels ' +
+      'climb — eleven at 20, thirteen at 50, eighteen by 200. Each level of ' +
+      'Stronger lash cuts that fight by a little. A wound lash counts twice, ' +
+      'so winding one is the fast way to fell it.\n\n' +
+      'Its bite takes about an eighth of your health, its lash a tenth and its ' +
+      'croak a sixth. Each takes a larger share as the levels climb and then ' +
+      'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +
+      'a fifth for the croak — so no blow can ever take you in one. It never ' +
+      'lands two blows closer than a moment apart. A wound lash lands twice as ' +
+      'hard.\n\n' +
+      'When it crouches to leap, a gold ring is drawn on the spot it will land ' +
+      'on and closes in as the crouch ends: step out of the ring, or hop as it ' +
+      'lands. Its landing croak is a ring that spreads out from it and hurts ' +
+      'you only when the ring reaches you: hop as it comes, or step out before ' +
+      'it arrives, and it misses. After every attack it is open for a moment, ' +
+      'a gold ring round it: a lash that lands then counts an extra hit, and ' +
+      'it waits that moment out before it moves on.\n\n' +
+      'From level 5 it walks onto the land after you. From level 10 it winds ' +
+      'and lashes a tongue of its own: the straight line it will fire down is ' +
+      'drawn while it winds, so step off the line, dive or slip into a bush to ' +
+      'be missed — and a hop breaks its pull at once. After every lash it ' +
+      'charges again before the next, so you always get a moment to get clear. ' +
+      'Every hit you land on it is answered at once: it turns and fights ' +
+      'straight back, with half a second to read before it lands.\n\n' +
+      'From 20 it leaps twice, rests shorter and rages under half its health. ' +
+      'From 25 it hunts you down across the whole swamp: hide under the water ' +
+      'or in a bush and it walks to the spot it last saw you and waits there a ' +
+      'moment, and while it hunts out of sight a red arrow at the edge of the ' +
+      'screen points the way it is coming. From 30 its croak is wider, and ' +
+      'from 40 it leaps three times. Its health, its leap and its hunt keep ' +
+      'climbing every level, while the leap and the hunt stop at their caps ' +
+      'and the slice its blows take stops at its cap: a fight stays a fight ' +
+      'and never becomes one bite.\n\n' +
+      'Past level 100 it learns a new trick every 25 levels — a faster leap, ' +
+      'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
+      'leap in a chain, or a shorter moment open after an attack — one small ' +
+      'gold pip for each over its health bar, and never one that makes a blow ' +
+      'land harder.'
   },
   {
     title: 'The controls',
@@ -71,7 +99,7 @@ const PAGES = [
       'wind it), hold C to dive.\n\n' +
       'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
       'The pause card restarts, shows health bars only (V), turns the tutorial ' +
-      'on or off (L), and buys a row with gems (1 to 6).'
+      'on or off (L), and buys a row with gems (1 to 7).'
   },
   {
     title: 'Moving and hiding',
@@ -90,14 +118,16 @@ const PAGES = [
   {
     title: 'The food',
     body:
-      'Fly: slow, easy food that heals a little.\n' +
-      'Dragonfly: quick, worth more.\n' +
-      'Firefly: worth more again at night.\n' +
-      'Beetle: rare, and it heals a lot.\n' +
-      'Mosquito: a cloud of them over the water, a point or two each, and a tiny ' +
-      'bite of health.\n\n' +
-      'A glowing white lily picks for 30 health. Down to your last life, a ' +
-      'golden lily gives one back.\n\n' +
+      'Every creature you swallow gives back a share of your health, and any of ' +
+      'them, even a fly, heals you all the way back to a full bar.\n\n' +
+      'Fly: slow, easy food, a small heal.\n' +
+      'Dragonfly: quick, worth more, and a little more healing.\n' +
+      'Firefly: worth more again at night, a small heal.\n' +
+      'Beetle: rare, and it heals far more than anything else in the swamp.\n' +
+      'Mosquito: a cloud of them over the water, a point or two each, a tiny ' +
+      'bite of health and a tiny heal.\n\n' +
+      'A glowing white lily gives back a fifth of your health. Down to your ' +
+      'last life, a golden lily gives one back.\n\n' +
       'Eating quickly chains them: every creature taken within four seconds of ' +
       'the last is worth more, up to five times. A bite breaks the chain.'
   },
@@ -112,7 +142,10 @@ const PAGES = [
       'close. Felling one leaves gems.\n' +
       'Snapping turtle: slow, and it bites hard when it closes on you. Your ' +
       'tongue makes it tuck into its shell, where it cannot be hurt, so wait for ' +
-      'it to come out. Two lashes fell it, leaving two gems.'
+      'it to come out. Two lashes fell it, leaving two gems.\n\n' +
+      'Eating any of them gives back a share of your health — the bigger it ' +
+      'is, the more it gives, and never as much as one of its bites takes. ' +
+      'Felling the boss frog gives back a fifth of your health.'
   },
   {
     title: 'Duck, rival and heron',
@@ -130,8 +163,12 @@ const PAGES = [
       'two from a croc, turtle or duck, three from a heron, and five from the ' +
       'boss frog.\n\n' +
       'At the pause screen, for this run only: Longer reach, Faster return, ' +
-      'Wider grab, Stronger lash and Longer hop, each three levels for 8, 16 ' +
-      'and 24 gems. The Firefly lure takes 12, 22 and 32 gems.\n\n' +
+      'Wider grab and Longer hop, each three levels for 8, 16 and 24 gems. ' +
+      'Stronger lash is five levels, for 8, 16, 24, 36 and 48 gems — each ' +
+      'level also cuts the fight with the bullfrog by a little. Iron hide is ' +
+      'three levels, for 24, 36 and 48 gems: five per cent off every hit you ' +
+      'take for each level, fifteen at most. The Firefly lure takes 12, 22 and ' +
+      '32 gems.\n\n' +
       'The lure glows for a minute and draws food toward you. Its second level ' +
       'widens the draw, and its third slows the flies that bolt.\n\n' +
       'When a run ends you can take a heart and keep going, once, or save the ' +
