@@ -1384,11 +1384,11 @@ export class HudScene extends Phaser.Scene {
     // out of view so it can be found and felled. The tip gives way to the
     // lesson, so only one line is ever said at the foot of the screen.
     this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson);
-    // The readings the player can put away: the score, the best, the phase, the
-    // lives and the minimap all go in the spare screen, and the frog's health
-    // and the bullfrog's health are what is left of them. The bullfrog's level
-    // stays beside its bar, since that is the fight and not a reading.
-    this.score.setVisible(!lite);
+    // The readings the player can put away: the best, the phase, the lives and
+    // the minimap all go in the spare screen, while the score, the frog's health,
+    // the bullfrog's level and its bar stay — the run's own numbers and the
+    // fight, which the frog still needs to read.
+    this.score.setVisible(true);
     this.best.setVisible(!lite);
     this.phaseIcon.setVisible(!lite);
     // The lives and the heart of the health bar are the run's, so they go with
@@ -1613,7 +1613,7 @@ export class HudScene extends Phaser.Scene {
     this.tutIcon.setVisible(menu);
     this.tutLabel.setVisible(menu);
     if (menu) {
-      this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
+      this.viewLabel.setText(this.lite ? 'Bars and score' : 'All readings');
       this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
       this.tutLabel.setText(tutorialOn() ? 'Tutorial on' : 'Tutorial off');
     }
@@ -2135,16 +2135,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   // The screen setting: all of the swamp's readings, or only its health bars,
-  // which gives the swamp itself more of the screen. It is kept on the device, so
-  // it is the same the next time the game is opened. The screen is measured
-  // again at once, so the bullfrog's bar moves with the map as it is put away,
-  // and the map is drawn afresh when it comes back.
+  // its score and the level, which gives the swamp itself more of the screen. It
+  // is kept on the device, so it is the same the next time the game is opened.
+  // The screen is measured again at once, so the bullfrog's bar moves with the
+  // map as it is put away, and the map is drawn afresh when it comes back.
   toggleView() {
     this.lite = !this.lite;
     setBarsOnly(this.lite);
     this.mapTerrain = null;
     this.layout(this.scale.gameSize);
-    this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
+    this.viewLabel.setText(this.lite ? 'Bars and score' : 'All readings');
     this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
     sfx.tap();
   }

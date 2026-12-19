@@ -59,11 +59,17 @@ const KIND_ANIM = {
 // and scales stay sharp when the camera zooms in. The sprites are placed at half
 // scale, and anything that grows or shrinks one works from that half.
 const HALF = 0.5;
+// The alligator is drawn bigger than the other creatures: its own scale is
+// 0.62 (its frames are 320 × 136 working units), so it reads as a heavy
+// predator at about 191 px long, with the snout still landing where its bite
+// reaches (100 px from the middle).
+const GATOR_SCALE = 0.62;
 
 // Snakes, crocodiles and turtles come in a few skins each, so no two of them
-// look alike.
+// look alike. The gators have six: olive bank, armoured old log, reed runner,
+// dry-season tawny, slate river and the dark armoured blackwater.
 const SKINS = {
-  gator: ['a', 'b', 'c'],
+  gator: ['a', 'b', 'c', 'd', 'e', 'f'],
   snake: ['a', 'b', 'c'],
   turtle: ['a', 'b', 'c']
 };
@@ -95,7 +101,9 @@ export function createCreature(swamp, kind, x, y) {
   // for, and its sprite is placed at half of that, so it stays sharp when the
   // camera zooms in. Everything else is drawn at twice the size it is shown at
   // and placed at half for the same reason.
-  const base = HALF;
+  // The gator is its own heavier size; everything else is drawn at twice the
+  // size it is shown at and placed at half.
+  const base = kind === 'gator' ? GATOR_SCALE : HALF;
   // Some snakes are a little longer than the others, and stay as slim.
   const length = kind === 'snake' ? Phaser.Math.FloatBetween(0.9, 1.35) : 1;
   sprite.setScale(base * length, base);
@@ -103,6 +111,17 @@ export function createCreature(swamp, kind, x, y) {
     kind, def, skin, sprite, hp: def.hp, vx: 0, vy: 0, timer: 0, cool: 0,
     grabbed: false, dead: false, glow: Math.random() * 6, night: false
   };
+  // The gator's own clocks: the attack loop, the bite flash, the swim and rest
+  // poses. The sprite starts on the resting frame and stepCreature moves it on.
+  if (kind === 'gator') {
+    c.atkT = 0;
+    c.biteT = 0;
+    c.swimT = Math.random() * 1.14;
+    c.restT = Math.random() * 1.4;
+    c.vigor = 0;
+    c.chasing = false;
+    c.frameKey = '0';
+  }
   // A beetle flutters in its own colour's wing cases, and a dragonfly beats
   // the wings of its own colour.
   const anim =
@@ -113,7 +132,10 @@ export function createCreature(swamp, kind, x, y) {
         : dragonfly >= 0
           ? `dragonfly-${dragonfly}-flap`
           : KIND_ANIM[kind];
-  if (anim && ANIMS.has(anim)) sprite.play(anim);
+  // The gator's frames are stepped by hand in gatorPose (the attack, the bite
+  // flash, the rest and the swim are all one set of textures), so no animation
+  // player is started for it.
+  if (kind !== 'gator' && anim && ANIMS.has(anim)) sprite.play(anim);
   wander(c);
   return c;
 }
@@ -519,26 +541,142 @@ const LEECH_BITE_RANGE = 40;
 const LEECH_BITE_SHARE = 0.03;
 const LEECH_BITE_EVERY = 0.7;
 
+// The gator's attack, in twelve frames: the tail's own beat while it circles, a
+// coil, the lunge with the mouth opening wide, the snap, a short shake, the
+// recoil. Each frame: [body offset x, pose]. Frames 0-2 and 10-11 are the plain
+// swim. A chasing gator runs this fast — a shade over a second a cycle.
+const GATOR_ATTACK = [
+  [0, 'swim'], [0, 'swim'], [-4, 'bite1'], [2, 'bite1'], [6, 'bite1'], [8, 'bite1'],
+  [9, 'bite2'], [9, 'swim'], [9, 'swim'], [4, 'bite1'], [1, 'swim'], [0, 'swim']
+];
+const GATOR_ATTACK_TIME = 1.05;
+const GATOR_ATTACK_FRAMES = 12;
+
 function gator(swamp, c, dt, dist) {
   // Gators go for whatever is closest: the frog, or a rival frog in the water.
   // At night they strike from further off and bite more often. They cannot
   // reach a frog that is riding on a log.
   const n = swamp.state.night;
-  const prey = swamp.riding() ? null : preyFor(swamp, c, sensed(swamp, 130 + 110 * n));
-  if (prey && !swamp.isAirborne()) {
+  const prey = swamp.riding() ? null : preyFor(swamp, c, sensed(swamp, 200 + 120 * n));
+  const chasing = !!(prey && !swamp.isAirborne());
+  c.chasing = chasing;
+  if (chasing) {
     c.wig = (c.wig || 0) + dt * 6;
     approach(swamp, c, prey, dt, 70 + 25 * n, isWater, GATOR_TOUCH);
-    c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig) * 0.035;
+    // The whole animal swims with a gentle S-sway, and in the two frames after
+    // the snap it shakes its head once each way, the way a crocodile worries
+    // its grip.
+    let shake = 0;
+    if ((c.atkT || 0) > 0) {
+      const fi = Math.min(11, Math.floor((c.atkT / GATOR_ATTACK_TIME) * 12));
+      if (fi === 7) shake = -0.06;
+      else if (fi === 8) shake = 0.06;
+    }
+    c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig) * 0.04 + shake;
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
     if (reach < GATOR_BITE + 20 * n && c.cool <= 0) {
       c.cool = 1.6 - 0.6 * n;
       bitePrey(swamp, prey, GATOR_BITE_SHARE);
+      // the bite starts: the attack loop takes over for one cycle
+      c.atkT = 0.0001;
+      c.biteT = 0.34;
+      gatorPose(swamp, c);
     }
   } else if (c.timer <= 0) {
     wander(c);
   } else {
     move(swamp, c, dt, isWater);
   }
+}
+
+// The gator's frame for the moment: the attack loop while it is biting, the
+// rest set while it wanders far off, otherwise the plain swim. The sprite's
+// texture is swapped between frames, and the small forward lunge is carried by
+// a body offset so it reads as the animal throwing its jaws at the frog.
+function gatorPose(swamp, c) {
+  if (!c.sprite || !c.sprite.active) return;
+  const skin = c.skin || 'a';
+  const keyOf = (name) => `gator-${skin}-${name}`;
+  // A chasing gator wears the harder-beating fast frames on top of the quicker
+  // beat: the tail swings wider and the legs drive harder.
+  const fast = (c.vigor || 0) > 0.5;
+  // The lunge: each attack frame's offset slides the sprite along its own
+  // snout without moving the body the game collides with, done through the
+  // texture's origin (the frame's width on screen is texture width × scale).
+  const lunge = (dx) => {
+    const w = c.sprite.width * c.sprite.scaleX || 1;
+    c.sprite.setOrigin(0.5 - dx / w, 0.5);
+  };
+  if ((c.atkT || 0) > 0 && c.atkT < GATOR_ATTACK_TIME) {
+    const i = Math.min(
+      GATOR_ATTACK_FRAMES - 1,
+      Math.floor((c.atkT / GATOR_ATTACK_TIME) * GATOR_ATTACK_FRAMES)
+    );
+    const [dx, pose] = GATOR_ATTACK[i];
+    lunge(dx);
+    const swim = String(i % 8);
+    const frame =
+      pose === 'bite2' ? 'bite-2' : pose === 'bite1' ? 'bite-1' : fast ? `fast-${swim}` : swim;
+    if (c.frameKey !== frame) {
+      c.frameKey = frame;
+      c.sprite.setTexture(keyOf(frame));
+    }
+    return;
+  }
+  lunge(0);
+  if ((c.cool || 0) > 0 && c.biteT > 0) {
+    if (c.frameKey !== 'bite-1') {
+      c.frameKey = 'bite-1';
+      c.sprite.setTexture(keyOf('bite-1'));
+    }
+    return;
+  }
+  // wandering: a few lazy strokes, then it lets the water carry it for a
+  // moment before beating its tail again
+  const gliding = ((c.swimT || 0) % 4.6) > 3.25;
+  const resting = !fast && !c.chasing && gliding;
+  if (resting) {
+    const idx = Math.floor(((c.restT || 0) / 1.4) * 4) % 4;
+    const frame = `rest-${(idx + 4) % 4}`;
+    if (c.frameKey !== frame) {
+      c.frameKey = frame;
+      c.sprite.setTexture(keyOf(frame));
+    }
+    return;
+  }
+  const swim = Math.floor(((c.swimT || 0) / 1.14) * 8) % 8;
+  const frame = fast ? `fast-${(swim + 8) % 8}` : String((swim + 8) % 8);
+  if (c.frameKey !== frame) {
+    c.frameKey = frame;
+    c.sprite.setTexture(keyOf(frame));
+  }
+}
+
+// The bite's own flash: the open mouth, then the snap, then back to the
+// closed head while the gator holds its grip on the frog.
+function gatorTicks(swamp, c, dt) {
+  // The gator's mood, one number: 0 idling through the weeds, 1 on the chase.
+  // It eases toward whichever it should be, so a gator that catches sight of
+  // the frog visibly quickens — slow, lazy strokes when alone, a fast, driving
+  // beat with the fast frames when it is after the frog or biting.
+  const hot = c.chasing || (c.atkT || 0) > 0 ? 1 : 0;
+  c.vigor = (c.vigor || 0) + (hot - (c.vigor || 0)) * Math.min(1, dt * 5);
+  const pace = 0.42 + c.vigor * 2.1;
+  c.swimT = (c.swimT || 0) + dt * pace;
+  c.restT = (c.restT || 0) + dt;
+  if ((c.atkT || 0) > 0) {
+    c.atkT += dt;
+    if (c.atkT >= GATOR_ATTACK_TIME) c.atkT = 0;
+  }
+  if ((c.biteT || 0) > 0) {
+    c.biteT -= dt;
+    if (c.biteT <= 0) {
+      c.biteT = 0;
+      c.frameKey = null;
+      c.sprite.setTexture(`gator-${c.skin || 'a'}-0`);
+    }
+  }
+  gatorPose(swamp, c);
 }
 
 // The bullfrog roams the deep water. When the frog comes within range it crouches,
@@ -1020,7 +1158,7 @@ export function bossUnlock(level) {
   if (level === 50) return 'The bullfrog leaps where you are going.';
   if (level === BOSS_HEFT_AT) return 'The bullfrog\'s blows grow heavier with every level.';
   if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
-  if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can fell you in one bite.';
+  if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can take you down in one bite.';
   if (level === BOSS_LASH_SLOPE_FROM) return 'The bullfrog\'s fight grows longer with every level.';
   if (level === BOSS_ROUSE_AT) return 'The bullfrog\'s croak rouses the swamp, and it feeds whenever you leave it be.';
   return '';
@@ -1287,6 +1425,9 @@ export function quickLashHits(level, bite = 0) {
 function bossStrike(swamp, c, share) {
   if ((c.hitCool || 0) > 0) return false;
   c.hitCool = BOSS_GRACE;
+  // A blow the bullfrog lands is told before it hurts, so a challenge of
+  // beating it unbitten is spoiled even by the blow that ends the run.
+  if (swamp.challengeBlow) swamp.challengeBlow();
   swamp.hurt(biteSize(swamp, share));
   return true;
 }
@@ -2219,6 +2360,7 @@ function gripFrog(swamp, c, dt) {
     // then the next ring starts closing at once. The grace is set before the
     // blow so the frame that lands it can never be counted twice.
     c.hitCool = BOSS_GRACE;
+    if (swamp.challengeBlow) swamp.challengeBlow();
     swamp.hurt(biteSize(swamp, c.crushShare));
     // The frog may have died of it: the grip is let go with the run.
     if (!c.grip) return;
@@ -2249,18 +2391,23 @@ function releaseGrip(swamp, c) {
 // broken the same way wherever it is called from — the hop in the swamp, or the
 // frog's death — so nothing is ever left held with nothing holding it. With the
 // Deep grip boon (10j) the grip takes more than one hop to break: the first
-// hop loosens it and the last one frees the frog.
+// hop loosens it and the last one frees the frog. Returns true when the grip
+// is broken and the frog is freed, false when it only loosens or there is
+// nothing to break.
 export function bossRelease(swamp) {
   const c = swamp && swamp.boss;
-  if (!c) return;
+  if (!c) return false;
   if (c.grip) {
     if ((c.grip.hops || 1) > 1) {
       c.grip.hops -= 1;
       c.grip.loose = true;
-      return;
+      return false;
     }
     releaseGrip(swamp, c);
-  } else c.drag = null;
+    return true;
+  }
+  c.drag = null;
+  return false;
 }
 
 // The heron stands in the shallows among the reeds with its wings folded. Only a
@@ -2919,6 +3066,9 @@ export function stepCreature(swamp, c, dt) {
   // fliers stay over everything.
   if (c.def.depth < 30) c.sprite.setDepth(worldDepth(c.sprite.y));
   if (c.kind === 'firefly') glow(swamp, c, dt);
+  // The gator's clock: the attack loop while it bites, the bite flash, the
+  // swim and rest sets otherwise.
+  if (c.kind === 'gator') gatorTicks(swamp, c, dt);
 }
 
 function flinch(swamp, c) {

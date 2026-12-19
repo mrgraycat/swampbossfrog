@@ -151,8 +151,8 @@ const PAGES = [
       'Keys: the arrows or WASD to move, Space to lash, Shift to hop (held, to ' +
       'wind it), hold C to dive.\n\n' +
       'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
-      'The pause card restarts, shows health bars only (V), turns the tutorial ' +
-      'on or off (L), and buys a row with gems (1 to 7).'
+      'The pause card restarts, shows just the bars, the score and the level ' +
+      '(V), turns the tutorial on or off (L), and buys a row with gems (1 to 7).'
   },
   {
     title: 'Moving and hiding',
@@ -166,7 +166,8 @@ const PAGES = [
       'there, but watch the breath meter, since when it runs out you lose ' +
       'health. A bush hides you as well, and you can lash from either.\n\n' +
       'A drifting log carries you faster than you can swim, and gators cannot ' +
-      'bite you while you ride. Step off its end to drop back into the water.'
+      'bite you while you ride. Steer along it, or push off either side or its ' +
+      'end to drop back into the water, and hop to leap clear of it.'
   },
   {
     title: 'The food',
