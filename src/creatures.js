@@ -2823,13 +2823,18 @@ const TURTLE_REACH = 22;
 const TURTLE_BITE_SHARE = 0.18;
 const TURTLE_BITE_TIME = 0.3;
 const TURTLE_REST = 1.2;
-// It pulls into its shell when the frog or a rival comes close, and again at
-// the first touch of the tongue while its shell is ready. It cannot be hurt at
-// all while tucked in, but it can only stay in there briefly before it has to
-// come out again, and then it cannot tuck in again for a moment.
+// It pulls into its shell when the frog or a rival comes close, and again most
+// of the time at the first touch of the tongue while its shell is ready — but
+// not every time, so now and then a lash lands on it and it takes the hit. It
+// cannot be hurt at all while tucked in, but it can only stay in there briefly
+// before it has to come out again, and then it cannot tuck in again for a
+// moment.
 const TURTLE_HIDE_AT = 86;
 const TURTLE_HIDE = 1.8;
 const TURTLE_SHELL_REST = 2.6;
+// The share of first lashes, with the shell ready, that it slips into its
+// shell for: eight in ten.
+const TURTLE_HIDE_CHANCE = 0.8;
 
 export function spawnTurtle(swamp, x, y) {
   const c = createCreature(swamp, 'turtle', x, y);
@@ -3083,6 +3088,14 @@ function flinch(swamp, c) {
   });
 }
 
+// A creature felled gives back its own share of the frog's health, the same
+// share swallowing it would give, so a predator put down is still a meal. A
+// creature swallowed whole gets the same share when it reaches the mouth; a
+// bullfrog gives its fifth on being felled, so its own share here is nothing.
+function fellHeal(swamp, c) {
+  swamp.heal(c.def.heal);
+}
+
 // The tongue touched a creature. A lash that was wound up hits harder than a
 // quick flick: a fully wound one does two hits' worth of damage. The lash bought
 // with gems at the pause screen adds a hit for each of its levels, and every
@@ -3133,8 +3146,10 @@ export function tongueHit(swamp, c, wound = 0) {
         }
       }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);
-      // Big creatures leave gems behind for the tongue upgrades, and the second
-      // bullfrog carries twice as many as the first.
+      // Felled, it gives back its share of the frog's health as well, and
+      // leaves its gems behind for the tongue upgrades — the second bullfrog
+      // carries twice as many as the first.
+      fellHeal(swamp, c);
       swamp.dropGems(c.sprite.x, c.sprite.y, c.kind === 'bullfrog' ? c.gems || 5 : 2);
       swamp.tweens.add({
         targets: c.sprite,
@@ -3155,6 +3170,7 @@ export function tongueHit(swamp, c, wound = 0) {
     if (c.hp > 0) return 'hurt';
     c.dead = true;
     swamp.award(c.def.points, c.sprite.x, c.sprite.y);
+    fellHeal(swamp, c);
     swamp.dropGems(c.sprite.x, c.sprite.y, 2);
     swamp.tweens.add({
       targets: c.sprite,
@@ -3171,9 +3187,11 @@ export function tongueHit(swamp, c, wound = 0) {
       sfx.tap();
       return 'hurt';
     }
-    // Its shell is ready: the first touch pulls it inside before the lash can
-    // bite, and a frog has to wait for it to come out to catch it in the open.
-    if (c.shellCool <= 0) {
+    // Its shell is ready: most of the time the first touch pulls it inside
+    // before the lash can bite, and a frog has to wait for it to come out to
+    // catch it in the open — but not every time, so a lash now and then lands
+    // on it and takes the hit.
+    if (c.shellCool <= 0 && Math.random() < TURTLE_HIDE_CHANCE) {
       hideTurtle(swamp, c);
       sfx.tap();
       return 'hurt';
@@ -3183,6 +3201,7 @@ export function tongueHit(swamp, c, wound = 0) {
     // Two hits fell it, and it leaves two gems behind.
     c.dead = true;
     swamp.award(c.def.points, c.sprite.x, c.sprite.y);
+    fellHeal(swamp, c);
     swamp.dropGems(c.sprite.x, c.sprite.y, 2);
     swamp.tweens.add({
       targets: c.sprite,
@@ -3201,6 +3220,7 @@ export function tongueHit(swamp, c, wound = 0) {
     // Two hits and it takes wing, dropping gems as it goes.
     c.dead = true;
     swamp.award(c.def.points, c.sprite.x, c.sprite.y);
+    fellHeal(swamp, c);
     swamp.dropGems(c.sprite.x, c.sprite.y, 3);
     flyOff(swamp, c);
     return 'hurt';
