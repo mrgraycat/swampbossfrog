@@ -52,41 +52,93 @@ const PAGES = [
       'about eight to fell at level 1, and more at every step as the levels ' +
       'climb — eleven at 20, thirteen at 50, eighteen by 200. Each level of ' +
       'Stronger lash cuts that fight by a little. A wound lash counts twice, ' +
-      'so winding one is the fast way to fell it.\n\n' +
+      'so winding one is the fast way to fell it. Past 200 the fight never ' +
+      'stops getting longer: one more lash every 40 levels, with no top-out — ' +
+      'twenty at 280, twenty-five at 480, thirty at 680 — so every fight ' +
+      'takes longer and every fight has more chances to slip.\n\n' +
       'Its bite takes about an eighth of your health, its lash a tenth and its ' +
       'croak a sixth. Each takes a larger share as the levels climb and then ' +
       'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +
-      'a fifth for the croak — so no blow can ever take you in one. It never ' +
-      'lands two blows closer than a moment apart. A wound lash lands twice as ' +
-      'hard.\n\n' +
-      'When it crouches to leap, a gold ring is drawn on the spot it will land ' +
-      'on and closes in as the crouch ends: step out of the ring, or hop as it ' +
-      'lands. Its landing croak is a ring that spreads out from it and hurts ' +
-      'you only when the ring reaches you: hop as it comes, or step out before ' +
-      'it arrives, and it misses. After every attack it is open for a moment, ' +
+      'a fifth for the croak — so below level 80 no blow can ever take you in ' +
+      'one. It never lands two blows closer than a moment apart. A wound lash ' +
+      'lands twice as hard.\n\n' +
+      'When it crouches to leap, a gold ring closes in as the crouch ends: ' +
+      'below level 30 the ring is drawn on the spot it will land on, so step ' +
+      'out of it, or hop as it lands. From level 30 the ring is drawn round ' +
+      'the bullfrog over the ground it can reach and it lands where you are ' +
+      'when the crouch ends, so keep moving or hop; from level 50 it leaps ' +
+      'where you are going, so a straight line is caught — turn or hop. Its ' +
+      'landing croak is a ring that spreads out from it and hurts you only ' +
+      'when the ring reaches you: hop as it comes, or step out before it ' +
+      'arrives, and it misses. After every attack it is open for a moment, ' +
       'a gold ring round it: a lash that lands then counts an extra hit, and ' +
       'it waits that moment out before it moves on.\n\n' +
       'From level 5 it walks onto the land after you. From level 10 it winds ' +
       'and lashes a tongue of its own: the straight line it will fire down is ' +
       'drawn while it winds, so step off the line, dive or slip into a bush to ' +
-      'be missed — and a hop breaks its pull at once. After every lash it ' +
-      'charges again before the next, so you always get a moment to get clear. ' +
-      'Every hit you land on it is answered at once: it turns and fights ' +
-      'straight back, with half a second to read before it lands.\n\n' +
-      'From 20 it leaps twice, rests shorter and rages under half its health. ' +
+      'be missed. If the lash catches you it holds you on its tongue and crushes ' +
+      'you: a red ring closes on its feet over the pull, and if you have not ' +
+      'hopped by then it chomps you for a fifth and a half of your health at ' +
+      'first and three tenths by level 60 — and it chomps again every moment ' +
+      'you stay held, so staying to lash it down loses. A hop breaks the grip ' +
+      'at once, and the bullfrog then rests and is open for a moment. After ' +
+      'every lash it charges again before the next, so you always get a moment ' +
+      'to get clear. Every hit you land on it is answered at once: it turns ' +
+      'and fights straight back, with half a second to read before it lands.\n\n' +
+      'As the levels climb every one of its tells gets quicker: the crouch ' +
+      'before a leap, the wind-up of its lash, its counter and its croak ring ' +
+      'all shorten, from level 30 down to their shortest at 100 — a third of a ' +
+      'second for the wind-up and the crouch, and a fifth of a second for the ' +
+      'ring. The strip its tongue catches you in grows wider too, from 34 px ' +
+      'each side of the line at the first levels to 50 px by level 100, and ' +
+      'the ring drawn at the end of the line shows the width it catches.\n\n' +
+      'From 20 it leaps twice, rests shorter and rages under half its health — ' +
+      'and it can slip your lash: when its charge is ready it slides sideways ' +
+      'out of the tongue\'s line, a ripple ring where it leaves, and the lash ' +
+      'comes back empty; it is then open for a moment, so strike again at ' +
+      'once. A lash landed while it is open, or while its tongue is out, can ' +
+      'never be dodged, and its charge takes a few seconds to come back. ' +
       'From 25 it hunts you down across the whole swamp: hide under the water ' +
       'or in a bush and it walks to the spot it last saw you and waits there a ' +
       'moment, and while it hunts out of sight a red arrow at the edge of the ' +
-      'screen points the way it is coming. From 30 its croak is wider, and ' +
-      'from 40 it leaps three times. Its health, its leap and its hunt keep ' +
-      'climbing every level, while the leap and the hunt stop at their caps ' +
-      'and the slice its blows take stops at its cap: a fight stays a fight ' +
-      'and never becomes one bite.\n\n' +
+      'screen points the way it is coming. Its chase is quicker at every ' +
+      'level — level with you on the moss by 125 and faster than you ' +
+      'everywhere by 150 — and past 150 it keeps closing, so running off to ' +
+      'eat stops being a way to get clear. From 35 it also hops after you ' +
+      'when you are beyond its leap\'s reach: it crouches as its tell, and ' +
+      'lands where you are going, so a straight line is caught — turn, stop ' +
+      'or hop as the crouch ends. From 30 its croak is wider, and ' +
+      'from 40 it leaps three times. Its health keeps climbing every level ' +
+      'and its chase never stops, while the leap and the croak stop at their ' +
+      'caps and the slice its blows take stops at its cap until 80: below 80 ' +
+      'a fight stays a fight and never becomes one bite.\n\n' +
+      'From 80 its blows begin to grow heavier with every level: each level ' +
+      'past 80 adds half a percent of your health bar to every blow — its ' +
+      'bite, its lash, its croak and the chomp of its grip — so the blows ' +
+      'that could never take you in one begin to. The chomp is the first to ' +
+      'fell a full bar, at about level 220, then its bite at 240, its croak at ' +
+      '242 and its lash at 250; Iron hide still takes its share off every ' +
+      'hit, so a hide buys a few dozen levels more. From 80, too, its landing ' +
+      'croak scatters the flies, dragonflies and beetles it reaches: they dart ' +
+      'away from it for a moment, so come healed or pay for the gap.\n\n' +
+      'From 100 it feeds: every five seconds in which you land no lash on it, ' +
+      'it takes back one lash of its health — a small gold tick on its bar ' +
+      'where the bar stood before it fed — so a fight you only dodge is a ' +
+      'fight you lose, and waiting is no answer. It never heals past its full ' +
+      'bar, and it never feeds while you have it in its grip or while it is ' +
+      'open after an attack; every lash you land starts the wait again.\n\n' +
       'Past level 100 it learns a new trick every 25 levels — a faster leap, ' +
       'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
       'leap in a chain, or a shorter moment open after an attack — one small ' +
       'gold pip for each over its health bar, and never one that makes a blow ' +
-      'land harder.'
+      'land harder. From 600, with all twenty of those learned, it learns a ' +
+      'second tier every 50 levels: a longer arm (its tongue catches 2 px ' +
+      'wider each), a quicker eye (it leads your movement by 0.03 s more ' +
+      'each), a restless charge (its dodge comes back 0.2 s sooner, ' +
+      'never under 2 s), a twin croak (each leaves another ring a fifth of a ' +
+      'second later at half the reach), a deep grip (its grip takes one more ' +
+      'hop to break, up to three) and feeding (it takes back a lash of its ' +
+      'health every second sooner, to 3 s at the least).'
   },
   {
     title: 'The controls',
@@ -145,7 +197,18 @@ const PAGES = [
       'it to come out. Two lashes fell it, leaving two gems.\n\n' +
       'Eating any of them gives back a share of your health — the bigger it ' +
       'is, the more it gives, and never as much as one of its bites takes. ' +
-      'Felling the boss frog gives back a fifth of your health.'
+      'Felling the boss frog gives back a fifth of your health.\n\n' +
+      'The swamp keeps pressing as the levels climb: every predator notices ' +
+      'you from further off each level, a little more every level up to a ' +
+      'quarter further at 63, and past 63 it keeps growing a quarter of a ' +
+      'percent a level with no top-out — a crocodile that sees 163 px by day ' +
+      'at 63 sees 305 px by level 500. A felled or eaten predator comes back ' +
+      'every 3 s at level 1, 2 s from 25 and 1.5 s from 75, and it keeps ' +
+      'easing below that to nine tenths of a second by level 300. And from ' +
+      'level 100 the boss frog\'s landing croak rouses the swamp: every ' +
+      'crocodile, leech and turtle it reaches turns on you for a moment, so ' +
+      'the fight at the top is the swamp\'s fight and not the bullfrog\'s ' +
+      'alone.'
   },
   {
     title: 'Duck, rival and heron',
