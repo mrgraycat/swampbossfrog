@@ -9,13 +9,26 @@
 <meta name="apple-mobile-web-app-title" content="Swamp Boss Frog">
 <meta name="theme-color" content="#1b2a22">
 <meta name="google-adsense-account" content="ca-pub-5050433542107774">
-<!-- Google AdSense: this code verifies the site and serves the game's ads. -->
+<!-- Google AdSense: this code verifies the site and serves the game's ads.
+     The H5 Ad Placement API's adBreak and adConfig are queued here, exactly as
+     Google's own code snippet shows, so a placement asked for before the script
+     has loaded still reaches it. PUBLISHER_ID in src/ads.js is the same account. -->
 <script>
   window.adsbygoogle = window.adsbygoogle || [];
   window.adsbygoogle.requestNonPersonalizedAds = 1;
+  var adBreak = adConfig = function (o) { window.adsbygoogle.push(o); };
 </script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5050433542107774"
-     crossorigin="anonymous" data-ad-frequency-hint="120s"></script>
+     crossorigin="anonymous" data-ad-client="ca-pub-5050433542107774"
+     data-ad-frequency-hint="120s"></script>
+<!-- ?ads=test asks Google for mock ads: the test flag has to be on the tag
+     before the script runs, so it is set here, the moment the tag is parsed. -->
+<script>
+  if (new URLSearchParams(location.search).get('ads') === 'test') {
+    var adScript = document.querySelector('script[src*="adsbygoogle.js"]');
+    if (adScript) adScript.setAttribute('data-adbreak-test', 'on');
+  }
+</script>
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
 <link rel="icon" href="assets/icon.png">
