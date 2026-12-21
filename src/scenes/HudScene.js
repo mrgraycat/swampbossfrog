@@ -683,39 +683,46 @@ export class HudScene extends Phaser.Scene {
   }
 
   // A short panel stacks the pause card in order. Each part is given its own
-  // band, and the next part starts after that band, so nothing can overlap.
+  // band, and the next part starts after that band and a gap, with room for the
+  // glow round the challenge, so no two boxes ever touch and nothing overlaps.
   placeStacked(cx, bw) {
     const { w, h } = this;
     const rows = this.rows.length;
-    const ideal = [32, 8, 28, 8, 46, 8, 16, 6, rows * 24 + (rows - 1) * 4, 12, 44, 8, 30];
-    const need = ideal.reduce((n, v) => n + v, 0);
+    // The gem chip is 34 tall, and the challenge's card holds its head, the two
+    // lines under it and the rim its glow is drawn in: the whole card is known
+    // before it is placed, so the boxes round it keep clear of its glow.
+    const gemH = 34;
+    const rowBox = 22;
+    const rowPitch = 28;
+    const need =
+      32 + 6 + gemH + 18 + 74.4 + 16 + 11.9 + 10 + (rows - 1) * rowPitch + rows * rowBox + 10 + 26.5 + 10 + 30 + 8;
     const margin = 8;
     const k = Math.min(1, Math.max(0.55, (h - margin * 2) / need));
     const s = (n) => n * k;
     let y = Math.max(margin, (h - need * k) / 2);
     const cardTop = y;
-    const titleY = y + s(32) / 2;
-    y += s(32) + s(8);
-    const gemY = y + s(28) / 2;
-    y += s(28) + s(8);
-    const goalHeadY = y + s(14);
-    const goalLineY = y + s(32);
-    y += s(46) + s(8);
-    const sectionY = y + s(16) / 2;
-    y += s(16) + s(6);
-    const rowH = s(24);
-    const rowGap = rowH + s(4);
-    this.rowH = rowH - 2;
+    const titleY = y + s(16);
+    y += s(32) + s(6);
+    const gemY = y + s(gemH) / 2;
+    y += s(gemH) + s(18);
+    const goalHeadY = y + s(13);
+    const goalLineY = y + s(13) + s(38);
+    y += s(74.4) + s(16);
+    const sectionY = y + s(11.9) / 2;
+    y += s(11.9) + s(10);
+    const rowH = s(rowBox);
+    const rowGap = s(rowPitch);
+    this.rowH = rowH;
     this.rowGap = rowGap;
-    this.rowHit = rowH / 2;
+    this.rowHit = s(rowBox / 2 + 1);
     this.rows.forEach((row, i) => {
       row.y = y + rowH / 2 + i * rowGap;
       row.label.setPosition(cx - bw / 2 + 16, row.y).setFontSize(`${Math.max(11, Math.round(15 * k))}px`);
       row.cost.setPosition(cx + bw / 2 - 16, row.y).setFontSize(`${Math.max(10, Math.round(13 * k))}px`);
     });
-    y += rows * rowGap - s(4) + s(12);
-    const subY = y + s(44) / 2;
-    y += s(44) + s(8);
+    y += (rows - 1) * rowGap + rowH + s(10);
+    const subY = y + s(26.5) / 2;
+    y += s(26.5) + s(10);
     const viewH = s(30);
     const viewY = y;
     y += viewH;
@@ -815,10 +822,12 @@ export class HudScene extends Phaser.Scene {
     }
     // The column of the card, measured from its top: the title, the gem chip,
     // the challenge, the rows to buy, the hint, and the screen setting at the
-    // foot. Every part sits inside the card, and the card is sized from them.
-    const need = 500;
+    // foot. Every part sits inside the card, and every part is spaced from the
+    // one before it with room for the glow round the challenge, so no two boxes
+    // ever touch; the card is sized from them.
+    const need = 536;
     const TOP = 72;
-    const spec = { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 124, goalL: 152, section: 204, row0: 228, row1: 392, sub: 424, view: 450, viewH: 34 };
+    const spec = { title: 32, gem: 93, rule: 60, gemChip: 76, goalH: 143, goalL: 181, section: 232, row0: 260, row1: 428, sub: 464, view: 488, viewH: 34 };
     this.menuSpec = spec;
     this.menuStacked = false;
     this.rowH = 0;
