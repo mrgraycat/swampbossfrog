@@ -150,9 +150,9 @@ export function installAds() {
 // the call is not available, so a reward can fall back and a new run can start.
 export function placeAd(fields) {
   return new Promise((resolve) => {
-    // A landscape viewport skips the placement. The game keeps playing; ads are
-    // not turned on by this, and PUBLISHER_ID empty still loads nothing.
-    if (!adsEnabled() || typeof window === 'undefined' || typeof window.adBreak !== 'function' || landscape()) {
+    // With ads off, or no Ad Placement API in the page, there is nothing to
+    // ask for: the game keeps playing, and the reward falls back.
+    if (!adsEnabled() || typeof window === 'undefined' || typeof window.adBreak !== 'function') {
       resolve({ breakStatus: 'other' });
       return;
     }
@@ -256,14 +256,6 @@ function syncAdSound() {
   });
 }
 
-function landscape() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(orientation: landscape)').matches
-  );
-}
-
 function dropQueued(payload) {
   const queue = window.adsbygoogle;
   if (!queue || typeof queue.indexOf !== 'function') return;
@@ -278,7 +270,7 @@ function holdGame() {
   if (document.documentElement) document.documentElement.setAttribute('data-ad-showing', '');
   releaseInput();
   const game = window.game;
-  if (game && !landscape() && !game.isPaused) {
+  if (game && !game.isPaused) {
     game.pause();
     pausedByAd = true;
   }
@@ -291,7 +283,7 @@ function releaseGame() {
   releaseSilence();
   if (document.documentElement) document.documentElement.removeAttribute('data-ad-showing');
   const game = window.game;
-  if (pausedByAd && game && !landscape()) game.resume();
+  if (pausedByAd && game) game.resume();
   pausedByAd = false;
   releaseInput();
 }
