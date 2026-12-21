@@ -6,6 +6,11 @@ import { fitCamera } from '../sharp.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
+// The smallest size a page's words are read at on a tall phone. A page too long
+// to fit its card at this size is spread over more sheets rather than shrunk
+// further, so a word of it is never left outside the card or under the arrows at
+// its foot. A short phone sets its own floor of 9 px.
+const MIN_TEXT = 12;
 
 // One page each: the run, the levels, the boss frog, the controls, moving and
 // hiding, the food, the predators, the duck and the rival, and the gems. The
@@ -244,6 +249,21 @@ const PAGES = [
   }
 ];
 
+// A sentence ends at a full stop, a question mark or an exclamation mark with
+// its space after it. A decimal point has no space after it, so it never ends one.
+function splitSentences(text) {
+  const out = [];
+  const re = /[.!?]\s+/g;
+  let start = 0;
+  let m;
+  while ((m = re.exec(text))) {
+    out.push(text.slice(start, m.index + 1));
+    start = m.index + m[0].length;
+  }
+  if (start < text.length) out.push(text.slice(start));
+  return out;
+}
+
 export class InstructionsScene extends Phaser.Scene {
   constructor() {
     super('Instructions');
@@ -257,6 +277,7 @@ export class InstructionsScene extends Phaser.Scene {
 
   create() {
     this.page = 0;
+    this.sheets = [];
     this.cameras.main.setBackgroundColor('#0e1d15');
 
     // The card behind the words, and the words themselves.
@@ -329,9 +350,11 @@ export class InstructionsScene extends Phaser.Scene {
     // The fitted words of every page are worked out again for this card's size.
     this.fitted = new Map();
     // The card takes the middle of the panel within the side margins, and its
-    // words are measured from the top of it, inside its edge.
+    // words are measured from the top of it, inside its edge. It uses as much of
+    // a tall phone's panel as it can, so the words of a page have room to be
+    // read, and never runs into the replay button beneath it.
     const cw = Math.min(w - 32, 380);
-    const ch = Math.min(h - 160, 500);
+    const ch = Math.min(h - 160, 680);
     const cx = w / 2;
     const top = Math.max(84, h / 2 - ch / 2);
     this.cardBox = { x: cx - cw / 2, y: top, w: cw, h: ch };
@@ -363,6 +386,10 @@ export class InstructionsScene extends Phaser.Scene {
       .setPosition(this.replayBox.x + rbW / 2 + 14, this.replayBox.y + rbH / 2)
       .setFontSize(`${Math.round(15 * Math.min(1, cw / 360))}px`);
     this.closeR = 22;
+    // Every page is fitted into this card first, so its sheets are known below:
+    // the room for its words runs from their top, under the heading, to a little
+    // above the arrows at the foot (they are 22 px across, 32 px up from it).
+    this.buildSheets(cw - 44, ch - 62 - 54 - 8, MIN_TEXT);
   }
 
   layoutShort(w, h) {
@@ -400,6 +427,10 @@ export class InstructionsScene extends Phaser.Scene {
     this.replayText
       .setPosition(this.replayBox.x + rbW / 2 + 12, this.replayBox.y + replayH / 2)
       .setFontSize(`${Math.max(12, Math.round(15 * Math.min(1, cw / 360)))}px`);
+    // Every page is fitted into this short card too, with the room its words
+    // have from their top to a little above the arrows at the foot of it.
+    const room = y - r - this.body.y - 8;
+    this.buildSheets(cw - 32, room, 9);
   }
 
   // The card: a dark green panel, ringed in green, with a gold rule under the
@@ -427,18 +458,31 @@ export class InstructionsScene extends Phaser.Scene {
       ag.strokeCircle(btn.x, btn.y, btn.r);
     }
     this.leftIcon.setAlpha(this.page > 0 ? 1 : 0.25);
-    this.rightIcon.setAlpha(this.page < PAGES.length - 1 ? 1 : 0.25);
-    // A dot for each page, the one being read lit in gold. The dots are packed
-    // close enough to stay between the arrows however many pages there are, so
-    // they never reach either button.
+    this.rightIcon.setAlpha(this.page < this.sheets.length - 1 ? 1 : 0.25);
+    // The arrows either side of the page marker, which sits between them on the
+    // foot of the card. A short how-to is marked with a dot for each sheet, the
+    // one being read lit in gold; one spread over many sheets is marked with a
+    // short bar filled as far as the reader has got, since that many dots would
+    // only run together.
     const dg = this.dots;
-    const step = Math.min(14, 44 / PAGES.length);
-    const x0 = cx - ((PAGES.length - 1) * step) / 2;
     dg.clear();
-    for (let i = 0; i < PAGES.length; i++) {
-      const on = i === this.page;
-      dg.fillStyle(on ? GOLD : 0x9fe3a0, on ? 1 : 0.3);
-      dg.fillCircle(x0 + i * step, this.turnButtons[0].y, on ? 4 : 3);
+    const count = this.sheets.length;
+    const y = this.turnButtons[0].y;
+    if (count <= 9) {
+      const step = Math.min(14, 44 / count);
+      const x0 = cx - ((count - 1) * step) / 2;
+      for (let i = 0; i < count; i++) {
+        const on = i === this.page;
+        dg.fillStyle(on ? GOLD : 0x9fe3a0, on ? 1 : 0.3);
+        dg.fillCircle(x0 + i * step, y, on ? 4 : 3);
+      }
+    } else {
+      const bw = 64;
+      const x0 = cx - bw / 2;
+      dg.fillStyle(0x9fe3a0, 0.22);
+      dg.fillRoundedRect(x0, y - 2, bw, 4, 2);
+      dg.fillStyle(GOLD, 0.95);
+      dg.fillRoundedRect(x0, y - 2, Math.max(6, (bw * (this.page + 1)) / count), 4, 2);
     }
     // The round close button, top right.
     this.closeGfx.clear();
@@ -461,50 +505,115 @@ export class InstructionsScene extends Phaser.Scene {
   }
 
   showPage() {
-    const p = PAGES[this.page];
+    const p = this.sheets[this.page];
+    if (!p) return;
     this.heading.setText(p.title.toUpperCase());
-    this.body.setText(p.body);
-    this.fitBody();
+    const wrap = this.cardBox.w - (this.shortPage ? 32 : 44);
+    this.body
+      .setText(p.body)
+      .setFontSize(`${p.size}px`)
+      .setWordWrapWidth(wrap);
     this.drawCard();
   }
 
-  // The words of a page, fitted into the card: they are drawn at the easy size
-  // and shrunk only as far as they must be to stand above the arrows at the
-  // foot, so no line of a page ever reaches them or runs past the card's edge.
-  fitBody() {
-    const b = this.cardBox;
-    if (!b) return;
-    const room = this.shortPage
-      ? this.turnButtons[0].y - this.turnButtons[0].r - this.body.y - 8
-      : b.h - 62 - 46;
-    const floor = this.shortPage ? 9 : 11;
-    const wrap = b.w - (this.shortPage ? 32 : 44);
-    // A page's fitted size is kept for this card, so turning back to a page is
-    // instant: only a page never seen at this size is ever measured.
+  // Fits every page into the card: a page is read at the easy size if its words
+  // all stand above the foot of the card, and one too long for that at the
+  // smallest size is spread over as many sheets as it needs, so no line of any
+  // page ever reaches the arrows or runs past the card's edge, whatever the
+  // panel's size or how long a page has grown.
+  buildSheets(wrap, room, floor) {
+    const key = `${Math.round(wrap)}:${Math.round(room)}:${floor}`;
     if (!this.fitted) this.fitted = new Map();
-    const key = `${this.page}:${Math.round(wrap)}:${Math.round(room)}`;
-    const kept = this.fitted.get(key);
-    if (kept !== undefined) {
-      this.body.setFontSize(`${kept}px`).setWordWrapWidth(wrap);
-      return;
+    let sheets = this.fitted.get(key);
+    if (!sheets) {
+      sheets = [];
+      const ease = Math.min(15, 15 * Math.min(1, this.cardBox.w / 360));
+      for (const p of PAGES) {
+        let size = ease;
+        const whole = this.measure(p.body, size, wrap);
+        if (whole > room) {
+          // The height of the words follows their size, so the fitting size is
+          // worked out in one step and only nudged down from there.
+          size = Math.max(floor, Math.floor(((size * room) / whole) * 2) / 2);
+          while (this.measure(p.body, size, wrap) > room && size > floor) {
+            size -= 0.5;
+          }
+        }
+        if (this.measure(p.body, size, wrap) <= room) {
+          sheets.push({ title: p.title, body: p.body, size });
+        } else {
+          for (const body of this.splitBody(p.body, size, wrap, room)) {
+            sheets.push({ title: p.title, body, size });
+          }
+        }
+      }
+      this.fitted.set(key, sheets);
     }
-    let size = Math.min(15, 15 * Math.min(1, b.w / 360));
-    this.body.setFontSize(`${size}px`).setWordWrapWidth(wrap);
-    if (this.body.height > room) {
-      // The height of the words follows their size, so the fitting size is
-      // worked out in one step and only nudged down from there.
-      size = Math.max(floor, Math.min(size, Math.floor(((size * room) / this.body.height) * 2) / 2));
-      this.body.setFontSize(`${size}px`);
-      while (this.body.height > room && size > floor) {
-        size -= 0.5;
-        this.body.setFontSize(`${size}px`);
+    this.sheets = sheets;
+    this.page = Math.min(this.page, Math.max(0, sheets.length - 1));
+  }
+
+  // The height the words take in the card at a size, measured from the same
+  // font and the same wrap they are drawn with.
+  measure(text, size, wrap) {
+    this.body.setText(text).setFontSize(`${size}px`).setWordWrapWidth(wrap);
+    return this.body.height;
+  }
+
+  // A page too long for one sheet is broken at its own breaks — first by
+  // paragraph, then by line, then by sentence, and only as a last resort by
+  // word — and packed into sheets that each fit the room, so every sheet ends
+  // where the writing does and none is ever cut short.
+  splitBody(text, size, wrap, room) {
+    const fits = (t) => this.measure(t, size, wrap) <= room;
+    const atoms = [];
+    const paras = text.split('\n\n');
+    for (let i = 0; i < paras.length; i++) {
+      const psep = i ? '\n\n' : '';
+      const para = paras[i];
+      if (fits(para)) {
+        atoms.push({ sep: psep, text: para });
+        continue;
+      }
+      const lines = para.split('\n');
+      for (let j = 0; j < lines.length; j++) {
+        const lsep = j ? '\n' : psep;
+        const line = lines[j];
+        if (fits(line)) {
+          atoms.push({ sep: lsep, text: line });
+          continue;
+        }
+        const sents = splitSentences(line);
+        for (let k = 0; k < sents.length; k++) {
+          const ssep = k ? ' ' : lsep;
+          const sent = sents[k];
+          if (fits(sent)) {
+            atoms.push({ sep: ssep, text: sent });
+            continue;
+          }
+          const words = sent.split(' ');
+          for (let n = 0; n < words.length; n++) {
+            atoms.push({ sep: n ? ' ' : ssep, text: words[n] });
+          }
+        }
       }
     }
-    this.fitted.set(key, size);
+    const out = [];
+    let cur = '';
+    for (const a of atoms) {
+      const next = cur ? cur + a.sep + a.text : a.text;
+      if (!cur || fits(next)) cur = next;
+      else {
+        out.push(cur);
+        cur = a.text;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
   }
 
   turn(step) {
-    const next = Phaser.Math.Clamp(this.page + step, 0, PAGES.length - 1);
+    const next = Phaser.Math.Clamp(this.page + step, 0, this.sheets.length - 1);
     if (next === this.page) return;
     this.page = next;
     sfx.tap();
