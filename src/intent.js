@@ -44,22 +44,26 @@ function clamp(value, lo, hi) {
 }
 
 // Where the pad and the buttons sit, and how much of the foot the camera keeps
-// clear. Upright, that is the band the phone has always had. Sideways, the
-// camera uses the whole panel and the controls sit in the lower corners.
+// clear. The controls float over the swamp in both shapes of panel: the pad in
+// the lower-left corner and the lash, hop and dive in a row along the lower
+// right, so the swamp fills the whole panel and the player sees more of it. The
+// buttons stand apart far enough for the ring of dots a wound-up button draws
+// round itself (it reaches 16 px past the button), so the dots never reach the
+// button beside it.
 export function controlLayout(width, height) {
   const ui = uiScale(width, height);
+  const edge = ui > 1 ? 24 : 16;
+  const bottom = Math.max(12, Math.round(height * 0.035));
   if (!isLandscape(width, height)) {
-    const band = Math.round(CONTROL_BAND * ui);
-    const edge = ui > 1 ? 24 : 14;
     const btnR = clamp(Math.min(CONTROL_BAND * 0.19, width * 0.085), 20, 34) * ui;
-    const gap = Math.max(10 * ui, btnR * 0.5);
+    const gap = Math.max(26, Math.round(btnR * 0.75));
     const rightX = width - edge - btnR;
     const diveX = rightX - (btnR * 2 + gap) * 2;
-    const joyR = Math.max(24 * ui, Math.min(52 * ui, band * 0.3, (diveX - btnR - 26 * ui) / 2));
-    const y = height - band / 2;
+    const joyR = Math.max(24 * ui, Math.min(52 * ui, (diveX - btnR - 26 * ui) / 2));
+    const y = height - bottom - Math.max(joyR, btnR);
     return {
-      overlay: false,
-      band,
+      overlay: true,
+      band: 0,
       ui,
       btnR,
       joyR,
@@ -73,12 +77,10 @@ export function controlLayout(width, height) {
       diveY: y
     };
   }
-  const edge = 16;
-  const bottom = Math.max(12, Math.round(height * 0.035));
-  // Stay below the readings at the top of the screen.
+  // Sideways the pad stays below the readings at the top of the screen.
   const joyR = Math.min(clamp(height * 0.15, 36, 56), Math.max(28, (height - bottom - 168) / 2));
   const btnR = clamp(height * 0.09, 24, 34);
-  const gap = Math.max(10, Math.round(btnR * 0.42));
+  const gap = Math.max(26, Math.round(btnR * 0.75));
   const y = height - bottom - joyR;
   const rightX = width - edge - btnR;
   return {
@@ -98,17 +100,16 @@ export function controlLayout(width, height) {
   };
 }
 
-// The band the touch controls sit in. Sideways it is zero: the swamp is drawn
-// behind the controls, which float in the corners.
+// The band the touch controls sit in. The controls float on the swamp in both
+// shapes of panel, so the band is zero and the swamp uses the whole of it.
 export function bandHeight(width, height) {
   return controlLayout(width, height).band;
 }
 
-// True when a point belongs to the pad, a button, or the portrait control band,
-// so the swamp does not take it as a lash.
+// True when a point belongs to the pad or a button, so the swamp does not take
+// it as a lash.
 export function onControl(x, y, width, height) {
   const c = controlLayout(width, height);
-  if (!c.overlay && y > height - c.band) return true;
   const hit = (cx, cy, r) => Math.hypot(x - cx, y - cy) < r;
   return (
     hit(c.joyX, c.joyY, c.joyR * 1.2) ||

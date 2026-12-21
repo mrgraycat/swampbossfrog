@@ -563,8 +563,8 @@ export class HudScene extends Phaser.Scene {
     this.overlay = !!(controls && controls.overlay);
     const play = Math.max(1, h - band);
     // The readings and the map are drawn for a tall phone. A short one scales
-    // that cluster down so it stays above the controls. At full size the cluster
-    // wants about 230px, which every portrait phone here has to spare.
+    // that cluster down so it fits the panel. At full size the cluster wants
+    // about 230px, which every portrait phone here has to spare.
     const chrome = Math.min(ui, play / 230);
     this.chrome = chrome;
     const pauseClear = 64 * ui + 4;
@@ -606,15 +606,16 @@ export class HudScene extends Phaser.Scene {
     this.bossLv
       .setPosition(this.mapX - 6 * ui, this.bossY + 5 * chrome)
       .setFontSize(`${Math.round(14 * chrome)}px`);
-    const tipY = controls && controls.overlay ? controls.joyY - controls.joyR - 36 * ui : h - band - 46 * ui;
-    if (controls && controls.overlay) {
+    const tipY = controls && controls.overlay ? controls.joyY - controls.joyR - 30 * ui : h - band - 46 * ui;
+    if (controls && controls.overlay && w > h) {
+      // Sideways the tip sits in the gap between the pad and the buttons.
       const left = controls.joyX + controls.joyR + 12;
       // The countdown sits just left of the map, so the tip stops before it.
       const countdownLeft = this.mapX - 190 * chrome;
       const right = Math.min(controls.diveX - controls.btnR - 12, countdownLeft - 8);
       const room = Math.max(96, right - left);
       this.tip.setWordWrapWidth(room).setPosition(left + room / 2, tipY);
-    } else if (play < 280) {
+    } else if (!controls && play < 280) {
       const countdownLeft = this.mapX - 148 * chrome;
       const room = Math.max(96, countdownLeft - 20);
       this.tip.setWordWrapWidth(room).setPosition(16 + room / 2, tipY);
@@ -697,9 +698,12 @@ export class HudScene extends Phaser.Scene {
     const need =
       32 + 6 + gemH + 18 + 74.4 + 16 + 11.9 + 10 + (rows - 1) * rowPitch + rowBox + 10 + 26.5 + 10 + 30 + 8;
     const margin = 8;
-    const k = Math.min(1, Math.max(0.55, (h - margin * 2) / need));
+    // Upright, the controls float over the swamp at the foot of the panel, so
+    // the card keeps above them and they are still seen under the dim.
+    const room = Math.min(h, this.overlay && this.touch && w <= h ? this.joyY - this.joyR - 6 : h);
+    const k = Math.min(1, Math.max(0.55, (room - margin * 2) / need));
     const s = (n) => n * k;
-    let y = Math.max(margin, (h - need * k) / 2);
+    let y = Math.max(margin, (room - need * k) / 2);
     const cardTop = y;
     const titleY = y + s(16);
     y += s(32) + s(6);
@@ -838,7 +842,14 @@ export class HudScene extends Phaser.Scene {
     // which is not used while the game is paused, so the card stays on screen.
     const raw = (area - TOP - 8) / need;
     const fit = (h - TOP - 8) / need;
-    const k = Phaser.Math.Clamp(Math.max(raw, Math.min(fit, this.ui || 1)), 0.42, this.ui || 1);
+    let k = Phaser.Math.Clamp(Math.max(raw, Math.min(fit, this.ui || 1)), 0.42, this.ui || 1);
+    // Upright, the controls float over the swamp at the foot of the panel, so
+    // the card keeps above them: they are still seen under the dim, and nothing
+    // of the card ever reaches over them.
+    if (this.overlay && this.touch && w <= h) {
+      const floor = Math.min(area, this.joyY - this.joyR - 8);
+      k = Phaser.Math.Clamp(Math.min(k, (floor - TOP - 8) / need), 0.42, this.ui || 1);
+    }
     const bh = need * k;
     const top = Math.max(TOP, area / 2 - bh / 2);
     this.menuK = k;
@@ -1041,7 +1052,10 @@ export class HudScene extends Phaser.Scene {
   // and the whole column shrinks on a short screen, so none sits on another.
   layoutSummary() {
     const { w, h } = this;
-    const area = h - this.bandH;
+    // Upright, the controls float over the swamp at the foot of the panel, so
+    // the summary keeps above them and they are still seen under the dim.
+    const floor = this.overlay && this.touch && w <= h ? Math.min(h, this.joyY - this.joyR - 8) : h;
+    const area = Math.min(h - this.bandH, floor);
     const cx = w / 2;
     const parts = [
       ['frog', 120, 8],
@@ -1304,9 +1318,9 @@ export class HudScene extends Phaser.Scene {
     const textH = 18 * s;
     const below = this.bossY + 10 * ui + 4 * s;
     const controlTop = this.overlay ? this.joyY - this.joyR - 6 : this.h - this.bandH - 6;
-    // Sideways the tip sits in the same band as a line hung under the bar, so
-    // the line stays beside the bar instead.
-    if (this.overlay || below + textH > controlTop) {
+    // Sideways the line stays beside the bar rather than where a tap happens;
+    // upright it hangs under the bar while the controls at the foot are clear.
+    if ((this.overlay && this.w > this.h) || below + textH > controlTop) {
       this.bossLv.setOrigin(1, 0.5).setPosition(this.mapX - 16 * s, this.mapY + 14 * s);
       return;
     }
@@ -1788,7 +1802,7 @@ export class HudScene extends Phaser.Scene {
     const floor = this.overlay ? this.joyY - this.joyR - 8 : this.h - this.bandH;
     let w = Math.min(this.w - 28, 420 * ui);
     let left = (this.w - w) / 2;
-    if (this.overlay) {
+    if (this.overlay && this.w > this.h) {
       const leftLimit = this.joyX + this.joyR + 8;
       const rightLimit = Math.min(this.diveX - this.btnR - 8, this.mapX - 190 * ui);
       w = Math.max(120, Math.min(w, rightLimit - leftLimit));

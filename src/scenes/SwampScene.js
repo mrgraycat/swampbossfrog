@@ -481,11 +481,11 @@ export class SwampScene extends Phaser.Scene {
   }
 
   layout({ width, height }) {
-    // Upright, the band at the foot is kept clear of the swamp. Sideways the
-    // controls float on the swamp, so the camera uses the whole panel. The
-    // camera draws the panel at the screen's own density, so the world view is
-    // still about 560 px tall however many pixels are drawn with, and it pulls
-    // back by as much as the frog has grown since the first level.
+    // The controls float on the swamp in both shapes of panel, so the camera
+    // uses the whole of it and the player sees as much of the swamp as it can.
+    // The camera draws the panel at the screen's own density, so the world view
+    // is still about 560 px tall however many pixels are drawn with, and it
+    // pulls back by as much as the frog has grown since the first level.
     const viewH = Math.max(1, height - (isTouch() ? bandHeight(width, height) : 0));
     // A pull-back still running is ended at once, so it can never fight the
     // camera's new size as the panel changes.
