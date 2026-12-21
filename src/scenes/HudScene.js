@@ -1568,13 +1568,13 @@ export class HudScene extends Phaser.Scene {
     // bullfrog is out or the time until the next one is counted.
     const ui = this.ui || 1;
     const s = this.chrome || 1;
-    const show = !!st && !over && !paused;
+    const inRun = !!st && !over && !paused;
     // Its level sits in a gold badge beside its bar, on any shape of panel and
     // with the map put away too: the level is the fight, and the map is only
     // the swamp around it. The badge grows with its number, so any level — a
     // thousand or beyond — fits it and never runs off the panel.
-    const level = boss && !boss.dead ? boss.level : show ? st.bossLevel : 0;
-    if (show && level > 0) {
+    const level = boss && !boss.dead ? boss.level : inRun ? st.bossLevel : 0;
+    if (inRun && level > 0) {
       const badge = `Lv ${level}`;
       const base = Math.max(10, Math.round(11 * s));
       const padX = 8 * s;
@@ -1661,8 +1661,8 @@ export class HudScene extends Phaser.Scene {
       }
       this.bossLv
         .setPosition(this.mapX + this.mapSize, this.bossY + 10 * ui + 4 * s)
-        .setVisible(show);
-    } else if (show) {
+        .setVisible(inRun);
+    } else if (inRun) {
       // While it is away, the time until the next level starts, so the frog knows
       // how long it has to regain its health.
       const text = `Next level in ${Math.ceil(swamp.bossTimer)}s`;
