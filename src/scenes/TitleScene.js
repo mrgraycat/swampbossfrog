@@ -13,6 +13,7 @@ import { tutorialOn, setTutorial } from '../tutorial.js';
 import { fitCamera } from '../sharp.js';
 import { sfx } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
+import { BEGIN_GEMS } from '../upgrades.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { PAL, TEX } from '../palette.js';
 import { glow, glowPill, shadowPill } from '../ui.js';
@@ -177,7 +178,7 @@ export class TitleScene extends Phaser.Scene {
     // then the run begins at once with the gems in hand.
     this.adGemsIcon = this.add.image(0, 0, 'icon-gem').setTint(GOLD).setDepth(3);
     this.adGemsText = this.add
-      .text(0, 0, `Watch ad: start with ${START_GEMS} gems`, {
+      .text(0, 0, `Watch ad: ${START_GEMS} bonus gems`, {
         fontFamily: FONT,
         fontSize: '14px',
         fontStyle: '700',
@@ -219,7 +220,7 @@ export class TitleScene extends Phaser.Scene {
       this.registry.set('bossLevel', 1);
       this.registry.set('reviveUsed', false);
       this.registry.remove('score');
-      this.registry.remove('gems');
+      this.registry.set('gems', BEGIN_GEMS);
       this.registry.remove('upgrades');
       // A fresh run teaches from the first lesson, if the lessons are still to be
       // learned at all.
@@ -240,7 +241,7 @@ export class TitleScene extends Phaser.Scene {
       this.registry.set('bossLevel', 1);
       this.registry.set('reviveUsed', false);
       this.registry.remove('score');
-      this.registry.remove('gems');
+      this.registry.set('gems', BEGIN_GEMS);
       this.registry.remove('upgrades');
       // The lessons are taught in a swamp of the player's own, not in the day's.
       if (this.registry.get('lesson') !== undefined) this.registry.remove('lesson');
@@ -647,7 +648,7 @@ export class TitleScene extends Phaser.Scene {
   // "Bonus!" in the same pill, lit gold, so nothing of the offer is left behind.
   placeAdGems(cx, s, k, maxW) {
     this.adGemsSlot = { cx, s, k, maxW };
-    const offer = `Watch ad: start with ${START_GEMS} gems`;
+    const offer = `Watch ad: ${START_GEMS} bonus gems`;
     const label = this.rewarding ? 'Bonus!' : offer;
     const icon = s.h * 0.42;
     // The offer's own words set the pill's width, so the pill holds its place
