@@ -838,20 +838,21 @@ export class HudScene extends Phaser.Scene {
     this.rowHit = 0;
     // The card fills what the panel can give it, at the panel's own size: a
     // tablet's card is the bigger for its bigger screen, and a phone's is exactly
-    // what it has always been. On a short screen it may cover the control band,
-    // which is not used while the game is paused, so the card stays on screen.
+    // what it has always been.
     const raw = (area - TOP - 8) / need;
     const fit = (h - TOP - 8) / need;
     let k = Phaser.Math.Clamp(Math.max(raw, Math.min(fit, this.ui || 1)), 0.42, this.ui || 1);
+    let topArea = area;
     // Upright, the controls float over the swamp at the foot of the panel, so
     // the card keeps above them: they are still seen under the dim, and nothing
     // of the card ever reaches over them.
     if (this.overlay && this.touch && w <= h) {
       const floor = Math.min(area, this.joyY - this.joyR - 8);
       k = Phaser.Math.Clamp(Math.min(k, (floor - TOP - 8) / need), 0.42, this.ui || 1);
+      topArea = floor;
     }
     const bh = need * k;
-    const top = Math.max(TOP, area / 2 - bh / 2);
+    const top = Math.max(TOP, topArea / 2 - bh / 2);
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
     this.msgTitle.setPosition(cx, top + spec.title * k).setFontSize(`${Math.round(30 * k)}px`);
