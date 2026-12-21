@@ -695,7 +695,7 @@ export class HudScene extends Phaser.Scene {
     const rowBox = 22;
     const rowPitch = 28;
     const need =
-      32 + 6 + gemH + 18 + 74.4 + 16 + 11.9 + 10 + (rows - 1) * rowPitch + rows * rowBox + 10 + 26.5 + 10 + 30 + 8;
+      32 + 6 + gemH + 18 + 74.4 + 16 + 11.9 + 10 + (rows - 1) * rowPitch + rowBox + 10 + 26.5 + 10 + 30 + 8;
     const margin = 8;
     const k = Math.min(1, Math.max(0.55, (h - margin * 2) / need));
     const s = (n) => n * k;
@@ -725,7 +725,7 @@ export class HudScene extends Phaser.Scene {
     y += s(26.5) + s(10);
     const viewH = s(30);
     const viewY = y;
-    y += viewH;
+    y += viewH + s(8);
     const cardH = y - cardTop;
     this.menuK = k;
     this.menuStacked = true;
