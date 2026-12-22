@@ -1,10 +1,11 @@
 // The intro video plays once on the first open of an app session, over the
 // start menu and before the title is seen. Its overlay is plain markup in
-// index.html, so the square video is kept whole in any shape of panel; this
-// takes the overlay away however it ends — the video's own end, a tap, a click
-// or a key, an error, or the fallback that every stall and every blocked
-// autoplay answers to — so the menu beneath always comes and always takes
-// every tap.
+// index.html, and one of three cuts of its video is chosen to fill the panel
+// edge to edge — portrait on a tall phone, landscape on a wide panel, square
+// between. This takes the overlay away however it ends — the video's own end, a
+// tap, a click or a key, an error, or the fallback that every stall and every
+// blocked autoplay answers to — so the menu beneath always comes and always
+// takes every tap.
 
 const SEEN = 'frog-swamp-intro';
 const FALLBACK_MS = 7000;
@@ -12,6 +13,11 @@ const FALLBACK_MS = 7000;
 // the overlay is gone even if the fade's end never comes (a reduced-motion
 // setting, say).
 const FADE_MS = 350;
+// The three cuts of the video: 9:16 portrait, 1:1 square and 16:9 landscape,
+// each cut to fill its own shape of panel.
+const PORTRAIT = './assets/intro-portrait.mp4';
+const SQUARE = './assets/intro.mp4';
+const LANDSCAPE = './assets/intro-landscape.mp4';
 
 export function installIntro() {
   const overlay = document.getElementById('intro');
@@ -74,6 +80,12 @@ export function installIntro() {
   // The fallback: an autoplay held back, a video that never starts, or one
   // that stalls part-way through all still leave the start menu beneath.
   fallback = setTimeout(finish, FALLBACK_MS);
+  // The cut that fills this panel edge to edge, so its picture and its title
+  // have no dark bar at the sides or the top and foot: portrait on a tall
+  // phone, landscape on a wide panel, square between. The panel's own shape is
+  // read as the intro starts.
+  const ratio = window.innerWidth / Math.max(1, window.innerHeight);
+  video.src = ratio < 0.75 ? PORTRAIT : ratio > 1.33 ? LANDSCAPE : SQUARE;
   // The video is muted and plays in the page, as its markup says too: the
   // browser lets it start by itself and never hands the phone to a full-screen
   // player. A refusal to play is left to a tap, a key or the fallback.

@@ -52,13 +52,15 @@
 <body>
 <div id="stage"></div>
 
-<!-- The intro: the game's title in its video, over the start menu on the first
-     open of an app session. It is a plain overlay of the page, not a scene, so
-     the square video is kept whole in any shape of panel; src/intro.js takes
-     the overlay away when the video ends, is skipped, fails or has waited long
-     enough, and the menu beneath is left to take every tap. -->
+<!-- The intro: the game's title in one of three cuts of its video — portrait
+     on a tall phone, landscape on a wide panel, square between — chosen by
+     src/intro.js to fill the panel edge to edge, over the start menu on the
+     first open of an app session. It is a plain overlay of the page, not a
+     scene; src/intro.js takes the overlay away when the video ends, is
+     skipped, fails or has waited long enough, and the menu beneath is left to
+     take every tap. -->
 <div id="intro">
-  <video id="intro-video" src="./assets/intro.mp4" autoplay muted playsinline webkit-playsinline preload="auto"></video>
+  <video id="intro-video" autoplay muted playsinline webkit-playsinline preload="auto"></video>
   <button id="intro-skip" type="button">Skip</button>
 </div>
 
