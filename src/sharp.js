@@ -28,6 +28,20 @@ export function fitCamera(camera, cssWidth, cssHeight, zoom = 1) {
   }
 }
 
+// The same camera, shifted right and down by (cssX, cssY) of the page's pixels.
+// It is what lets a screen lay its words out inside the safe area while the
+// picture it draws still reaches every edge of the screen: its layout is written
+// from the corner of that area, and this moves the whole of it into place. The
+// shift lands on whole pixels of the screen, so nothing is drawn between them and
+// no letter is softened by it.
+export function offsetCamera(camera, cssX, cssY) {
+  if (!cssX && !cssY) return;
+  const dpr = pixelRatio();
+  const z = camera.zoom || dpr;
+  camera.scrollX -= Math.round(cssX * dpr) / z;
+  camera.scrollY -= Math.round(cssY * dpr) / z;
+}
+
 // The canvas' backing store is the panel's size in device pixels, while the page
 // still shows it at the panel's size in CSS pixels, so the density is sharpness
 // and never size. The scale manager's base size is raised with it, since that is
