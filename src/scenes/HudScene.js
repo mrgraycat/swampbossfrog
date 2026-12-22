@@ -974,7 +974,9 @@ export class HudScene extends Phaser.Scene {
       12 +
       stripH +
       12 +
-      26.5 +
+      // The hints take three lines when a universe is named over them, so the
+      // band keeps the room for it clear of the lure above and the pills below.
+      34 +
       10 +
       30 +
       8;
@@ -1028,8 +1030,8 @@ export class HudScene extends Phaser.Scene {
       .setPosition(lbx + lbw - 14 * k, lby + 40 * k)
       .setFontSize(`${Math.max(10, Math.round(12 * k))}px`);
     y += lbh + s(12);
-    const subY = y + s(26.5) / 2;
-    y += s(26.5) + s(10);
+    const subY = y + s(34) / 2;
+    y += s(34) + s(10);
     const viewH = s(30);
     const viewY = y;
     y += viewH + s(8);
@@ -1997,7 +1999,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.dots.clear();
-    if (!lite && st && swamp.terrain !== this.mapTerrain) this.drawMap(swamp.terrain);
+    if (!lite && st && swamp.terrain !== this.mapTerrain) this.drawMap(swamp.terrain, swamp.universe);
     if (!lite && st) {
       const gu = this.ui || 1;
       const sx = this.mapSize / WORLD_W;
@@ -2124,11 +2126,16 @@ export class HudScene extends Phaser.Scene {
     this.msgTitle.setVisible(paused && !ask);
     this.msgSub.setVisible(paused && !ask);
     if (paused) {
+      // The place the run is in, said over the card's hints: the classic bog is
+      // the swamp as it has always been, and any other universe is named.
+      const uni =
+        swamp && swamp.universe && swamp.universe.key !== 'bog' ? `Universe · ${swamp.universe.name}\n` : '';
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
-        this.touch
-          ? 'Tap a row or the lure to buy.\nThe X closes the card.'
-          : 'Press 1 to 6 to buy, 7 for the lure.\nP or Esc closes the card.'
+        uni +
+          (this.touch
+            ? 'Tap a row or the lure to buy.\nThe X closes the card.'
+            : 'Press 1 to 6 to buy, 7 for the lure.\nP or Esc closes the card.')
       );
     }
     this.renderSummary(st, over);
@@ -2473,9 +2480,17 @@ export class HudScene extends Phaser.Scene {
       row.value.setVisible(shown);
     });
     this.sumNew.setVisible(shown && st.newBest);
-    // A skin the run unlocked by reaching a rank for the first time.
-    this.sumSkin.setVisible(shown && !!st.newSkin);
-    if (shown) this.sumSkin.setText(st.newSkin ? `New Skin: ${st.newSkin}` : '');
+    // A skin the run unlocked by reaching a rank for the first time, and the
+    // universe the run was played in, said under the score.
+    const swamp = this.scene.get('Swamp');
+    const uniName =
+      swamp && swamp.universe && swamp.universe.key !== 'bog' ? swamp.universe.name : '';
+    this.sumSkin.setVisible(shown && (!!st.newSkin || !!uniName));
+    if (shown) {
+      this.sumSkin.setText(
+        st.newSkin ? `New Skin: ${st.newSkin}${uniName ? ' · ' + uniName : ''}` : uniName
+      );
+    }
     if (!shown) {
       this.sumWasShown = false;
       if (this.sumTween) {
@@ -2775,12 +2790,15 @@ export class HudScene extends Phaser.Scene {
   // swamp's own ground gets, at the map's own scale — so the cypress maze reads as
   // channels winding between islands and the open bog as water opening out. Each
   // block is drawn a hair over its share, so no seam of background shows between.
-  drawMap(terrain) {
+  drawMap(terrain, universe) {
     this.mapTerrain = terrain;
     const size = this.mapSize || MAP;
     const BLK = 2;
     const nb = Math.ceil(COLS / BLK);
     const span = size / nb;
+    // A universe brings the map its own colours, so the minimap is drawn in the
+    // place's own ground and water; every other place keeps the swamp's.
+    const SW = (universe && universe.map) || SWATCH;
     this.mapGfx.clear();
     let src = new Float32Array(nb * nb * 3);
     for (let by = 0; by < nb; by++) {
@@ -2794,7 +2812,7 @@ export class HudScene extends Phaser.Scene {
             const r = by * BLK + k;
             const c = bx * BLK + j;
             if (r >= ROWS || c >= COLS) continue;
-            const col = SWATCH[terrain[r][c]];
+            const col = SW[terrain[r][c]] || SWATCH[terrain[r][c]];
             red += (col >> 16) & 255;
             green += (col >> 8) & 255;
             blue += col & 255;
