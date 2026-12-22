@@ -361,6 +361,12 @@ export const sfx = {
     tone({ from: 1100, to: 520, dur: 0.045, type: 'triangle', gain: 0.035 });
     burst({ dur: 0.03, gain: 0.02, freq: 1800, q: 1.6 });
   },
+  // A distant bell tone ringing softly in the glade: a slow, clear note with
+  // its fifth over it, so the dark forest is heard as a quiet chime.
+  sparkle() {
+    tone({ from: 880, dur: 0.9, type: 'sine', gain: 0.03 });
+    tone({ from: 1320, dur: 0.8, type: 'sine', gain: 0.02, delay: 0.12 });
+  },
   // A menu tap.
   tap() {
     tone({ from: 700, to: 520, dur: 0.06, type: 'triangle', gain: 0.1 });
@@ -407,6 +413,7 @@ export const loops = {
   low: null,
   warm: null,
   cool: null,
+  shimmer: null,
   afterRain: null,
   chorus: null,
   start() {
@@ -428,6 +435,12 @@ export const loops = {
     if (!loops.cool) {
       loops.cool = loop({ freq: 1760, q: 5 });
       if (loops.cool) loops.cool.soft = true;
+    }
+    // The soft shimmer of a glowing forest: a high, narrow band of light noise
+    // that drifts slowly under the swamp's own bed, never loud.
+    if (!loops.shimmer) {
+      loops.shimmer = loop({ freq: 1320, q: 9 });
+      if (loops.shimmer) loops.shimmer.soft = true;
     }
     loops.setAmbience(1);
   },
@@ -481,13 +494,24 @@ export const loops = {
     const pulse = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 7.5 + 1.2);
     setLoop(loops.cool, g * 0.05 * pulse);
   },
+  // The soft shimmering of a glowing forest: a quiet high drift under the
+  // swamp's own bed, with two slow waves in it so it glimmers rather than
+  // hums, swelling and falling over a few seconds.
+  setShimmer(level) {
+    const c = audio();
+    if (!c || !loops.shimmer) return;
+    const g = Math.min(1, Math.max(0, level));
+    const t = c.currentTime;
+    const glimmer = 0.62 + 0.2 * Math.sin(t * 1.9) + 0.18 * Math.sin(t * 4.7 + 0.8);
+    setLoop(loops.shimmer, g * 0.05 * glimmer);
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
     sampleWant.afterRain = 0;
     sampleWant.chorus = 0;
-    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'afterRain', 'chorus']) {
+    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {
@@ -514,6 +538,7 @@ export function setMuted(on) {
     loops.setAmbience(0);
     loops.setWarm(0);
     loops.setCool(0);
+    loops.setShimmer(0);
   } else {
     loops.setAmbience(1);
   }
