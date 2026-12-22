@@ -75,10 +75,72 @@ export const UNIVERSES = [
     grove: true
   },
   {
-    key: 'cypress',
-    name: 'Cypress Maze',
-    tagline: 'Narrow water between the roots.',
-    layout: 'maze'
+    key: 'mars',
+    name: 'Valles Ruins',
+    tagline: 'The dust remembers them.',
+    layout: 'mars',
+    bg: '#1a1110',
+    accent: 0xff7a48,
+    accent2: 0xffd0a4,
+    water: 0x3ad0d8,
+    // The minimap's own colours: the red dust and the dark bedrock, the glowing
+    // coolant and its deep, and the dark iron of its ruin walls and the cyan of
+    // their glyphs, so the map wears the red planet it is drawn from.
+    map: { mud: 0x7a3f2a, moss: 0x4a2c22, shallow: 0x38c0c8, deep: 0x144a66, wall: 0x343844, gate: 0x6ff0e8 },
+    // The ground's palettes, in the same shape as the classic swamp's: the red
+    // dust of the basin and the dark iron-red bedrock, the glowing coolant of
+    // the craters and the deep coolant under it.
+    look: {
+      mud: { base: [0x9a4e30, 0x9b4f31, 0x994d2f, 0x9c5032], speck: 0x6a3420, light: 0xd08050, dark: 0x6a3220, wet: 0x5a2c1c, ripples: 0 },
+      moss: { base: [0x5a3428, 0x5b3529, 0x593327, 0x5c362a], speck: 0x8a4a34, light: 0x8a5a44, dark: 0x3a2119, wet: 0x3f241a, ripples: 0 },
+      shallow: { base: [0x38c8d0, 0x39c9d1, 0x37c7cf, 0x3acad2], speck: 0x20909c, light: 0xa8f6f0, dark: 0x14707e, glint: 0xf0fffc, silt: 0x3a6068, ripples: 6 },
+      deep: { base: [0x14506c, 0x15516d, 0x134f6b, 0x16526e], speck: 0x0c364c, light: 0x2a86a0, dark: 0x082a3c, glint: 0xb8f2ff, silt: 0x2a4a52, ripples: 6 }
+    },
+    wet: 0x5a2c1c,
+    thin: 0xa8f4ee,
+    // The plants and the rocks this place raises instead of the swamp's reeds,
+    // ferns, flowers, bushes, pads and weeds: dry red dust-grass tufts, crystal
+    // ferns, glowing glyph blooms, space rocks, coolant pads with their blooms
+    // and the old alien cables trailing under the coolant.
+    flora: {
+      reed: ['dust-grass-0', 'dust-grass-1', 'dust-grass-2'],
+      fern: 'crystal-fern',
+      flower: ['glyph-bloom-0', 'glyph-bloom-1'],
+      bush: ['space-rock-0', 'space-rock-1', 'space-rock-2'],
+      pad: ['coolant-pad-0', 'coolant-pad-1'],
+      lotus: 'coolant-bloom',
+      weed: ['cable-weed-0', 'cable-weed-1']
+    },
+    // The rock spires of the old planet standing over its red dust, kept fewer
+    // so the basin stays open, and the ancient alien spire standing by the
+    // coolant.
+    trees: ['spire-0', 'spire-1', 'spire-2'],
+    treeCount: 320,
+    treeTint: 0xffd4b4,
+    landmark: 'ruin-spire',
+    landmarkEdge: true,
+    ambient: 'dust',
+    // The weather of this place: a red dust storm drifting across the basin,
+    // its dust shading the ground and its haze closing in the far view.
+    rain: 0xe09a6a,
+    splash: 0xffd0a0,
+    shade: 0x2a1710,
+    fog: 0xe0b494,
+    rainAmt: 0.55,
+    rainTime: 0.75,
+    // The night of this place: the dark red of the planet at night, with its
+    // stars and its ringed planet over the basin and the glyphs of the old
+    // spire glowing, and the hull of a wrecked ship its frog rides.
+    raft: 'hull-raft',
+    night: 0x1a1220,
+    nightA: 0.4,
+    sky: 'mars',
+    // The low hollow wind across the red dust, the low drone of the old ruins
+    // under the swamp's own bed, and a drip of coolant sounding through it now
+    // and then.
+    hollow: true,
+    drone: true,
+    drip: true
   },
   {
     key: 'caldera',

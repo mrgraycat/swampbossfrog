@@ -85,8 +85,9 @@ function noise(seed, x, y) {
 
 // terrain[row][col] is 'deep', 'shallow', 'mud' or 'moss'. Every universe has
 // its own layout, and a run with no universe dealt keeps the old alternation
-// between the open bog and the cypress maze. A Daily Swamp is dealt its layout
-// from the day's seed, so everyone playing it that day gets the same one.
+// between the open bog and the red basin of Valles Ruins. A Daily Swamp is
+// dealt its layout from the day's seed, so everyone playing it that day gets
+// the same one.
 let run = 0;
 
 export function buildTerrain(seeded = false, universe = null) {
@@ -96,10 +97,10 @@ export function buildTerrain(seeded = false, universe = null) {
   if (layout === 'grotto') return grotto();
   if (layout === 'garden') return garden();
   if (layout === 'ruins') return ruins();
-  if (layout === 'maze') return cypressMaze();
+  if (layout === 'mars') return mars();
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
-  return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : cypressMaze();
+  return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : mars();
 }
 
 // The Open Bog: one wide bayou bending across the map at first light. The
@@ -309,47 +310,278 @@ function bayou() {
   return terrain;
 }
 
-// Where the maze's channels run: narrow lines of water winding across the
-// swamp, with dry islands between them. They are spread across the whole map,
-// and there are more of them now it is larger.
-function channels() {
-  const v = [0.08, 0.24, 0.4, 0.56, 0.72, 0.88];
-  const h = [0.12, 0.3, 0.48, 0.66, 0.84];
-  const lines = [];
-  v.forEach((f, i) => {
-    lines.push({ vertical: true, at: COLS * f, amp: 2.3, freq: 0.5, phase: 0.4 + i * 1.3 });
-  });
-  h.forEach((f, i) => {
-    lines.push({ vertical: false, at: ROWS * f, amp: 2.2, freq: 0.47, phase: 1.3 + i * 1.7 });
-  });
-  return lines;
+// Valles Ruins: a red basin with one wide canyon of glowing coolant cutting
+// across it, four craters brimming with the same coolant, and the broken stone
+// of ancient alien ruins standing on its land. The four craters are round bowls
+// with a deep heart, a shallow shelf and a rim of dark rock, the small pools
+// lie among the rocks, the spawn is a dry plateau at the heart of the map, and
+// the ruins' walls are cut by their doorways and worn by the ages — so nothing
+// of the place is ever drawn, spawned or grown on a wall line.
+// How much of a hop's wind it takes for the leap to clear a wall of the old
+// ruins: holding Hop until the dots turn gold, and never a quick tap.
+export const HOP_WALL = 0.6;
+
+// How far along a line from one point to another a wall of the old ruins is
+// met: the distance from the start to the first stone wall cell the line
+// crosses, stepped along every six pixels, or the whole length when no wall
+// stands on it. A tongue stops at the wall's face, and a walker cannot see a
+// frog hidden behind one.
+export function wallClip(walls, x0, y0, x1, y1) {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (!walls || len < 1) return len;
+  const dx = (x1 - x0) / len;
+  const dy = (y1 - y0) / len;
+  for (let d = 0; d <= len; d += 6) {
+    const c = Math.floor((x0 + dx * d) / TILE);
+    const r = Math.floor((y0 + dy * d) / TILE);
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+    if (walls.cell[r * COLS + c] === 1) return Math.max(0, d - 6);
+  }
+  return len;
 }
 
-function cypressMaze() {
+// Builds Valles Ruins: its ground, and the broken walls of its ancient alien
+// ruins with the runs of wall for their bodies and the ways cut through them.
+// The walls are told whole — which cells are stone, the runs of wall for their
+// bodies, and the ways through them — so nothing of the place is ever drawn,
+// spawned or grown on a wall line.
+export function buildMars(universe = null) {
+  // A roll that misses its marks is dealt again, bounded, so Valles always
+  // opens with its coolant brimming, its spawn dry and its ruins standing.
+  let built = null;
+  for (let tries = 0; tries < 4; tries++) {
+    built = marsRoll();
+    if (marsGood(built)) return built;
+  }
+  return built;
+}
+
+// The red basin alone, for a caller that only needs the terrain of it.
+function mars() {
+  return buildMars(null).terrain;
+}
+
+// One rolling of Valles Ruins: the red basin and its great valles of glowing
+// coolant cutting across it, the four craters brimming with coolant and the
+// small pools among the rocks, and the broken stone of the ancient alien ruins
+// standing on its land.
+function marsRoll() {
   const seed = Math.random() * 1000;
-  const lines = channels();
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  // The four great craters: each brims with glowing coolant, deep at its
+  // heart and shelved in the shallows round it, its rim of dark stone about.
+  const craters = [
+    { x: COLS * 0.19, y: ROWS * 0.2, r: 5.8 },
+    { x: COLS * 0.81, y: ROWS * 0.22, r: 5.5 },
+    { x: COLS * 0.78, y: ROWS * 0.79, r: 6.2 },
+    { x: COLS * 0.2, y: ROWS * 0.78, r: 5.6 }
+  ];
+  // The small coolant pools among the rocks, away from the spawn plateau.
+  const pools = [
+    { x: cx, y: ROWS * 0.04, r: 2.5 },
+    { x: cx, y: ROWS * 0.96, r: 2.5 },
+    { x: COLS * 0.04, y: cy, r: 2.5 },
+    { x: COLS * 0.96, y: cy, r: 2.5 }
+  ];
   const terrain = [];
   for (let r = 0; r < ROWS; r++) {
     const row = [];
     for (let c = 0; c < COLS; c++) {
-      const soft = noise(seed + 9, c * 0.3, r * 0.3);
-      let type = soft > 0.5 ? 'moss' : 'mud';
-      for (const ch of lines) {
-        const along = ch.vertical ? r : c;
-        const across = ch.vertical ? c : r;
-        const line = ch.at + ch.amp * Math.sin(along * ch.freq + ch.phase);
-        const d = Math.abs(across - line);
-        if (d < 1.1) {
-          type = 'deep';
-          break;
-        }
-        if (d < 2) type = 'shallow';
+      // The red dust of the basin and the dark iron-red bedrock showing
+      // through where the wind has worn it clear.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.17, r * 0.17);
+      let type = drift + (soft - 0.5) * 0.3 > 0.5 ? 'moss' : 'mud';
+      // The great valles: a wide canyon of glowing coolant cutting across
+      // the whole map, its course swaying with the noise, deep along its
+      // heart and shelved in its shallows, with islands of stone standing
+      // up through it.
+      const lane = cy - 10 + Math.sin(c * 0.13 + 0.6) * 5 + (noise(seed + 3, c * 0.15, 7.3) - 0.5) * 6;
+      const half = 4.6 + noise(seed + 5, c * 0.21, 3.1) * 2.4;
+      const off = Math.abs(r - lane);
+      if (off < half) {
+        const isle = noise(seed + 21, c * 0.33, r * 0.33);
+        if (isle > 0.62) type = soft > 0.5 ? 'moss' : 'mud';
+        else type = off < half * 0.52 ? 'deep' : 'shallow';
       }
+      // The four craters: each a bowl of coolant with its deep heart, its
+      // shallow shelf and a rim of dark stone standing about it.
+      for (let k = 0; k < craters.length; k++) {
+        const cr = craters[k];
+        const dx = c - cr.x;
+        const dy = r - cr.y;
+        const d = Math.hypot(dx, dy);
+        const a = Math.atan2(dy, dx);
+        const rad = cr.r + (noise(seed + 31 + k, Math.cos(a) * 1.2 + 9, Math.sin(a) * 1.2 + 9) - 0.5) * 1.2;
+        if (d < rad) type = d < rad - 1.6 ? 'deep' : 'shallow';
+        else if (d < rad + 1.1) type = 'moss';
+      }
+      // The small pools among the rocks: a deep heart with its shallow rim.
+      for (const p of pools) {
+        const pd = Math.hypot(c - p.x, r - p.y);
+        if (pd < p.r) type = pd < p.r - 1.1 ? 'deep' : 'shallow';
+      }
+      // The spawn: a dry plateau of red rock at the heart of the basin,
+      // always clear of the coolant.
+      const d = Math.hypot(c - cx, r - cy);
+      if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
       row.push(type);
     }
     terrain.push(row);
   }
-  return terrain;
+  // The stone of the ancient alien ruins: the walls stand only on the land,
+  // so the coolant cuts through the old stone where it has worn it away.
+  const cell = new Uint8Array(COLS * ROWS);
+  const doorways = [];
+  const stand = (r, c) => {
+    if (r < 0 || c < 0 || r >= ROWS || c >= COLS) return;
+    if (!isLand(terrain[r][c])) return;
+    cell[r * COLS + c] = 1;
+  };
+  // A broken length of wall: its stone set cell by cell, its doorways left
+  // open and a cell missing where the ages have worn the stone away.
+  const wallH = (rr, c0, c1, gaps = [], worn = 0.14) => {
+    for (let c = c0; c <= c1; c++) {
+      if (gaps.some(([a, b]) => c >= a && c <= b)) continue;
+      if (hash(seed + 101, rr * 1.3, c * 0.7) < worn) continue;
+      stand(rr, c);
+    }
+  };
+  const wallV = (cc, r0, r1, gaps = [], worn = 0.14) => {
+    for (let r = r0; r <= r1; r++) {
+      if (gaps.some(([a, b]) => r >= a && r <= b)) continue;
+      if (hash(seed + 103, r * 0.7, cc * 1.3) < worn) continue;
+      stand(r, cc);
+    }
+  };
+  // A doorway cut in the ruins: the 4-tile gap in its wall, kept clear of
+  // the trees and bushes that would close it.
+  const gap = (r, c, horizontal, width = 4) => {
+    doorways.push({ c, r, x: c * TILE, y: r * TILE, horizontal, width, tree: false, gate: -1 });
+  };
+  // The fallen temple: the great ruin of the south, its outer walls cut by a
+  // doorway on every side and its inner walls worn through between its rooms.
+  wallH(40, 23, 45, [[32, 35]]);
+  wallH(51, 23, 45, [[32, 35]]);
+  wallV(23, 40, 51, [[44, 47]]);
+  wallV(45, 40, 51, [[44, 47]]);
+  wallV(34, 41, 50, [[45, 46]], 0.3);
+  wallH(45, 24, 44, [[33, 34]], 0.3);
+  gap(40, 32, true);
+  gap(51, 32, true);
+  gap(44, 23, false);
+  gap(44, 45, false);
+  // The northern shrine: smaller and older, its walls cut by four doorways
+  // and its heart wall worn through between its two halves.
+  wallH(5, 27, 41, [[32, 35]]);
+  wallH(13, 27, 41, [[32, 35]]);
+  wallV(27, 5, 13, [[8, 11]]);
+  wallV(41, 5, 13, [[8, 11]]);
+  wallH(9, 28, 40, [[33, 36]], 0.3);
+  gap(5, 32, true);
+  gap(13, 32, true);
+  gap(8, 27, false);
+  gap(8, 41, false);
+  // The western outpost: a broken wall cut by two doorways, its fallen stone
+  // worn through down the middle.
+  wallH(40, 6, 18, [[10, 13]]);
+  wallH(48, 6, 18);
+  wallV(6, 40, 48);
+  wallV(18, 40, 48, [[43, 46]]);
+  wallV(12, 41, 47, [[43, 44]], 0.32);
+  gap(40, 10, true);
+  gap(43, 18, false);
+  // The eastern outpost: a broken wall cut by three doorways, its fallen
+  // stone worn through down the middle.
+  wallH(40, 53, 66, [[58, 61]]);
+  wallH(48, 53, 66, [[58, 61]]);
+  wallV(53, 40, 48, [[43, 46]]);
+  wallV(66, 40, 48);
+  wallH(44, 54, 65, [[58, 61]], 0.32);
+  gap(40, 58, true);
+  gap(48, 58, true);
+  gap(43, 53, false);
+  // The runs of wall: every unbroken stretch of the old ruins, each a bar for
+  // its body and for its tiles.
+  const runs = [];
+  const used = new Uint8Array(COLS * ROWS);
+  for (let c = 0; c < COLS; c++) {
+    let r = 0;
+    while (r < ROWS) {
+      if (!cell[r * COLS + c]) {
+        r++;
+        continue;
+      }
+      let r1 = r;
+      while (r1 + 1 < ROWS && cell[(r1 + 1) * COLS + c]) r1++;
+      if (r1 > r) {
+        for (let k = r; k <= r1; k++) used[k * COLS + c] = 1;
+        runs.push({ x: c * TILE, y: r * TILE, w: TILE, h: (r1 - r + 1) * TILE });
+      }
+      r = r1 + 1;
+    }
+  }
+  for (let r = 0; r < ROWS; r++) {
+    let c = 0;
+    while (c < COLS) {
+      if (!cell[r * COLS + c] || used[r * COLS + c]) {
+        c++;
+        continue;
+      }
+      let c1 = c;
+      while (c1 + 1 < COLS && cell[r * COLS + c1 + 1] && !used[r * COLS + c1 + 1]) c1++;
+      for (let k = c; k <= c1; k++) used[r * COLS + k] = 1;
+      runs.push({ x: c * TILE, y: r * TILE, w: (c1 - c + 1) * TILE, h: TILE });
+      c = c1 + 1;
+    }
+  }
+  return {
+    terrain,
+    walls: { cell, runs, doorways, gates: [] }
+  };
+}
+
+// Whether Valles Ruins is a proper place: its red dust and dark bedrock making
+// one land, its canyon and its craters brimming with coolant, its spawn a dry
+// plateau with no stone on it, and its ruins standing whole on the land and
+// never on the coolant.
+function marsGood(built) {
+  if (!built) return false;
+  const { terrain, walls } = built;
+  let deep = 0;
+  let shallow = 0;
+  let stone = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const t = terrain[r][c];
+      if (t === 'deep') deep++;
+      else if (t === 'shallow') shallow++;
+      if (walls.cell[r * COLS + c] === 1) {
+        // The stone of the old ruins only ever stands on the land.
+        if (!isLand(t)) return false;
+        stone++;
+      }
+    }
+  }
+  const total = COLS * ROWS;
+  const water = deep + shallow;
+  if (deep / total < 0.08 || deep / total > 0.18) return false;
+  if (shallow / total < 0.07 || shallow / total > 0.2) return false;
+  if (water / total < 0.18 || water / total > 0.34) return false;
+  if (stone < 90) return false;
+  // The spawn: a dry plateau of land at the heart of the basin, with no stone
+  // standing on it.
+  for (let tr = -3; tr <= 3; tr++) {
+    for (let tc = -3; tc <= 3; tc++) {
+      if (Math.hypot(tc, tr) > 3.2) continue;
+      const r = Math.round(ROWS / 2) + tr;
+      const c = Math.round(COLS / 2) + tc;
+      if (!isLand(terrain[r][c])) return false;
+      if (walls.cell[r * COLS + c] === 1) return false;
+    }
+  }
+  return true;
 }
 
 // The channels out from the caldera's ring: four narrow steaming runs from the

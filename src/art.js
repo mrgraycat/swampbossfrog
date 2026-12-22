@@ -566,6 +566,447 @@ export function ensureUniverseArt(scene, universe) {
       scene.textures.addCanvas(key, tileCanvas(universe.look[type], type));
     }
   }
+  if (universe.key === 'mars') {
+    // The body of a wall run: a small dark iron tile stretched to the run's
+    // own size, never seen itself, so the frog meets the old stone as it meets
+    // a rock spire.
+    bake('wall-hit', 8, 8, (d) => {
+      d.fillStyle(0x1c1e26, 1);
+      d.fillRect(0, 0, 8, 8);
+    });
+    // The old alien ruin walls: four kinds of dark iron stone, its blocks
+    // jointed and cracked, lit on the upper left, with the red dust settled on
+    // the top and the old glyphs of the ruins glowing in the coolant's cyan,
+    // so a wall reads as the ruins' own ancient stone and never as a flat bar.
+    for (let v = 0; v < 4; v++) {
+      bake(`wall-${v}`, 120, 120, (d) => {
+        // Its shadow, falling away below and to the right.
+        d.fillStyle(0x0a0c12, 0.3);
+        d.fillRect(8, 112, 114, 10);
+        // The stone: dark joints first, then the blocks set in courses.
+        d.fillStyle(0x1a1c24, 1);
+        d.fillRect(2, 2, 116, 116);
+        const rows = 3;
+        const bh = 112 / rows;
+        for (let ry = 0; ry < rows; ry++) {
+          const offset = (ry + v) % 2 ? 0 : 1;
+          for (let bx = -1; bx < 3; bx++) {
+            const bw = 56;
+            const x = 4 + bx * bw + offset * 28;
+            const y = 4 + ry * bh;
+            const tone = [0x3a3e4a, 0x333742, 0x424654, 0x2e323c][(bx + ry + v + 8) % 4];
+            d.fillStyle(tone, 1);
+            d.fillRoundedRect(x, y, bw - 3, bh - 3, 4);
+            // Its lit top and left edge, and its shade at the foot.
+            d.fillStyle(0x6a7284, 0.45);
+            d.fillRect(x + 2, y + 1.5, bw - 9, 2.4);
+            d.fillStyle(0x6a7284, 0.26);
+            d.fillRect(x + 1.5, y + 2, 2.4, bh - 8);
+            d.fillStyle(0x14161c, 0.5);
+            d.fillRect(x + 2, y + bh - 6, bw - 7, 2.6);
+            // Its cracks, a few broken lines across the face.
+            d.lineStyle(1.1, 0x1a1c24, 0.7);
+            const cx = x + 10 + scatter(90 + v, bx + ry * 3 + 40) * (bw - 30);
+            const cy = y + 6 + scatter(92 + v, bx + ry * 3 + 40) * (bh - 18);
+            d.lineBetween(cx, cy, cx + 5 + scatter(94 + v, bx) * 7, cy + 8 + scatter(96 + v, ry) * 8);
+            // The old glyph of the ruins: a rune cut in the stone and lit
+            // with the coolant's cold cyan light.
+            if ((bx + ry * 2 + v + 40) % 3 === 0) {
+              const gx = x + 17;
+              const gy = y + 12;
+              d.lineStyle(3.4, 0x0c3038, 0.9);
+              d.lineBetween(gx, gy, gx, gy + 20);
+              d.lineBetween(gx, gy + 8, gx + 10, gy + 3);
+              d.fillStyle(0x0c3038, 0.9);
+              d.fillCircle(gx, gy + 20, 3);
+              d.lineStyle(1.7, 0x6ff0e8, 0.9);
+              d.lineBetween(gx, gy, gx, gy + 20);
+              d.lineBetween(gx, gy + 8, gx + 10, gy + 3);
+              d.fillStyle(0xd8fffc, 0.9);
+              d.fillCircle(gx, gy + 20, 1.7);
+            }
+          }
+        }
+        // The red dust: settled on the top edge and drifting down the face.
+        for (let i = 0; i < 15; i++) {
+          const mx = scatter(100 + v, i) * 118;
+          const my = 2 + scatter(102 + v, i) * 14;
+          const mr = 4 + scatter(104 + v, i) * 6;
+          d.fillStyle(0x8a4a30, 0.8);
+          d.fillCircle(mx, my, mr);
+          d.fillStyle(0xc07a50, 0.45);
+          d.fillCircle(mx - mr * 0.3, my - mr * 0.3, mr * 0.5);
+        }
+        for (let i = 0; i < 8; i++) {
+          const mx = 4 + scatter(106 + v, i) * 110;
+          const ml = 8 + scatter(108 + v, i) * 18;
+          const pts = [];
+          for (let k = 0; k <= 4; k++) {
+            const f = k / 4;
+            pts.push({ x: mx + Math.sin(f * 2.1 + i) * 2.4, y: 6 + ml * f });
+          }
+          d.lineStyle(3.8, 0x7a422c, 0.8);
+          for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y);
+          d.lineStyle(1.6, 0xc07a50, 0.5);
+          for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x - 1, pts[k].y, pts[k + 1].x - 1, pts[k + 1].y);
+        }
+        // The edge: a soft dark outline.
+        d.lineStyle(2, 0x1a1c24, 0.9);
+        d.strokeRoundedRect(2, 2, 116, 116, 6);
+      });
+    }
+    // Dry red dust-grass: short wiry blades in the rust of the basin, lit
+    // along their edges and tipped with pale dust, so the red dust is never
+    // quite bare.
+    const dustLeaf = { deep: 0x2a1610, body: 0x7a3e28, mid: 0x5a2c1c, edge: 0xa85a36, rim: 0xe09a62 };
+    for (let v = 0; v < 3; v++) {
+      bake(`dust-grass-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x140c0a, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 5 + v;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.18;
+          const len = 26 + scatter(150 + v, i) * 14;
+          bladeAt(d, 15 + (i - (n - 1) / 2) * 0.6, 74, len, a, 2.4, dustLeaf, i % 2 ? 0.35 : 0);
+          if (i % 2 === 0) {
+            d.fillStyle(0xf0b478, 0.85);
+            d.fillCircle(15 + (i - (n - 1) / 2) * 0.6 + Math.cos(a) * len, 74 + Math.sin(a) * len, 1.6);
+          }
+        }
+      });
+    }
+    // A crystal fern: its fronds of clear cyan crystal arch out from the red
+    // dust, dark at the root and lit along their edges, so the basin glints
+    // with the old planet's own growth.
+    const crystalFern = { deep: 0x0c2a30, body: 0x2a7a80, mid: 0x16565e, edge: 0x58c8cc, rim: 0xd8fffa };
+    bake('crystal-fern', 44, 46, (d) => {
+      d.fillStyle(0x0a0c12, 0.26);
+      d.fillEllipse(22, 44, 20, 4.5);
+      for (const [baseX, height, flip] of [[20, 40, 1], [26, 32, -1], [16, 27, 1]]) {
+        const pts = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12;
+          pts.push({ x: baseX + Math.sin(t * 1.9) * 13 * flip, y: 44 - t * height });
+        }
+        d.lineStyle(1.9, crystalFern.mid, 1);
+        for (let i = 0; i < pts.length - 1; i++) d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const p = pts[i];
+          const w = (8 - i * 0.4) * (height / 40);
+          leafAt(d, p.x, p.y, w, w * 0.3, -Math.PI / 2 - 0.7 * flip, crystalFern, i < 6 ? 0.4 : 0);
+          leafAt(d, p.x, p.y - 1.2, w * 0.9, w * 0.26, -Math.PI / 2 + 0.7 * flip, crystalFern, 0);
+        }
+      }
+      // The glints caught in the crystal.
+      d.fillStyle(0xe8fffc, 0.8);
+      d.fillCircle(18, 20, 1.4);
+      d.fillCircle(28, 26, 1.1);
+    });
+    // A glyph bloom: a cold glowing alien flower opening on the red dust, its
+    // petals lit in the coolant's cyan and a warm heart at its middle, so the
+    // ruins' ground is marked by its own light.
+    for (const [key, pal] of [
+      ['glyph-bloom-0', { body: 0x5fd8d0, mid: 0x2a8a8a, rim: 0xd8fffc, heart: 0xfff0a8 }],
+      ['glyph-bloom-1', { body: 0x9ae8b0, mid: 0x3f9a7a, rim: 0xe8fff0, heart: 0xffe08a }]
+    ]) {
+      bake(key, 34, 36, (d) => {
+        d.fillStyle(0x0a0c12, 0.24);
+        d.fillEllipse(17, 32, 20, 5);
+        d.fillStyle(pal.mid, 0.8);
+        d.fillCircle(17, 18, 12);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2 + 0.3;
+          const len = 7 + (i % 2) * 3;
+          leafAt(d, 17, 18, len, len * 0.42, a, pal, i % 2 ? 0.45 : 0.15);
+        }
+        d.fillStyle(pal.heart, 0.95);
+        d.fillCircle(17, 18, 3.4);
+        d.fillStyle(pal.rim, 0.9);
+        d.fillCircle(16.2, 17.2, 1.4);
+      });
+    }
+    // Space rocks: great lumpish boulders of dark iron stone, dented with old
+    // craters, lit on their upper left and dusted with the red dust, so the red
+    // basin is broken up by its own fallen sky and the frog can slip behind
+    // them.
+    for (let v = 0; v < 3; v++) {
+      bake(`space-rock-${v}`, 92, 84, (d) => {
+        softShadow(d, 50, 74, 64, 14, 0.18);
+        const shape = (scale, ox, oy) => {
+          const pts = [];
+          const n = 12;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2;
+            const rad = (1 + (scatter(180 + v, i) - 0.5) * 0.34) * scale;
+            pts.push({ x: 46 + ox + Math.cos(a) * 34 * rad, y: 46 + oy + Math.sin(a) * 28 * rad });
+          }
+          return pts;
+        };
+        // Its dark edge, then the stone lit on its upper left.
+        d.fillStyle(0x14161e, 1);
+        d.fillPoints(shape(1.06, 0, 3), true);
+        d.fillStyle(0x2c2e3a, 1);
+        d.fillPoints(shape(1, 0, 0), true);
+        d.fillStyle(0x474c5c, 0.9);
+        d.fillPoints(shape(0.72, -5, -5), true);
+        d.fillStyle(0x6a7286, 0.5);
+        d.fillPoints(shape(0.46, -10, -10), true);
+        // The old craters in its face: dark bowls ringed with a lit rim.
+        for (let i = 0; i < 5; i++) {
+          const a = scatter(190 + v, i) * Math.PI * 2;
+          const rr = 10 + scatter(192 + v, i) * 14;
+          const cx = 46 + Math.cos(a) * rr * 0.8;
+          const cy = 44 + Math.sin(a) * rr * 0.6;
+          const cr = 4 + scatter(194 + v, i) * 4;
+          d.fillStyle(0x14161e, 0.85);
+          d.fillEllipse(cx, cy, cr * 2, cr * 1.5);
+          d.fillStyle(0x5f6678, 0.5);
+          d.fillEllipse(cx - cr * 0.3, cy + cr * 0.4, cr * 1.6, cr * 1.1);
+        }
+        // The red dust settled over its crown and round its foot.
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI * (1.0 + scatter(200 + v, i) * 0.8);
+          const rr = 22 + scatter(202 + v, i) * 12;
+          d.fillStyle(0x8a4a30, 0.55);
+          d.fillCircle(46 + Math.cos(a) * rr, 46 + Math.sin(a) * rr * 0.8, 4 + scatter(204 + v, i) * 4);
+        }
+        // A glint of the coolant's light caught in its seams.
+        d.fillStyle(0xa8f0f0, 0.7);
+        d.fillCircle(34 + scatter(206 + v, 1) * 24, 38 + scatter(208 + v, 2) * 18, 1.4);
+      });
+    }
+    // Coolant pads floating on the glowing coolant: a hexagonal plate of pale
+    // crystal, lit on its upper left, with the coolant's light showing through
+    // its veins, one in each of two cools.
+    for (const [key, pal] of [
+      ['coolant-pad-0', { leaf: 0x2a8a96, light: 0x7fe8ec, rim: 0x0e3c48, vein: 0x16606c }],
+      ['coolant-pad-1', { leaf: 0x1f6e80, light: 0x5fd0d8, rim: 0x0c3440, vein: 0x124e5c }]
+    ]) {
+      bake(key, 48, 48, (d) => {
+        d.fillStyle(0x04141c, 0.24);
+        d.fillCircle(26, 26, 21);
+        const rim = [];
+        const sides = 6;
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * Math.PI * 2 + 0.3;
+          rim.push({ x: 24 + Math.cos(a) * 20, y: 24 + Math.sin(a) * 20 });
+        }
+        d.fillStyle(pal.leaf, 0.9);
+        d.fillPoints(rim, true);
+        d.fillStyle(pal.light, 0.55);
+        d.fillPoints(
+          rim.map((p) => ({ x: 24 + (p.x - 24) * 0.6 - 3, y: 24 + (p.y - 24) * 0.6 - 3 })),
+          true
+        );
+        d.lineStyle(1.6, pal.vein, 0.8);
+        for (let i = 0; i < sides; i++) d.lineBetween(24, 24, rim[i].x, rim[i].y);
+        d.fillStyle(0xe8fffc, 0.8);
+        d.fillCircle(20, 19, 2);
+        d.lineStyle(1.6, pal.rim, 0.9);
+        d.strokePoints(rim, true);
+      });
+    }
+    // A coolant bloom: a small pale cyan crystal flower opening on the pad,
+    // with a bright white heart, so the coolant is marked by its own light.
+    bake('coolant-bloom', 22, 22, (d) => {
+      d.fillStyle(0x9ff0f4, 0.25);
+      d.fillCircle(11, 11, 11);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.2;
+        leafAt(d, 11, 11, 9, 3.2, a, { body: 0x8fe8f0, mid: 0x3fb4c0, rim: 0xf0fffc }, i % 2 ? 0.4 : 0);
+      }
+      d.fillStyle(0xf0fff0, 0.95);
+      d.fillCircle(11, 11, 3);
+      d.fillStyle(0xffffff, 1);
+      d.fillCircle(10.4, 10.4, 1.3);
+    });
+    // The old services under the coolant: looping cables of the ruined alien
+    // city trailing below the surface, dark teal with lit edges and a cold
+    // glint now and then, so the coolant is a drowned machine.
+    for (let v = 0; v < 2; v++) {
+      bake(`cable-weed-${v}`, 36, 44, (d) => {
+        d.fillStyle(0x08161a, 0.26);
+        d.fillEllipse(18, 42, 18, 5);
+        const n = 2 + v;
+        for (let i = 0; i < n; i++) {
+          const pts = [];
+          for (let j = 0; j <= 10; j++) {
+            const t = j / 10;
+            pts.push({ x: 18 + Math.sin(t * 2.2 + i * 2.1) * 8, y: 42 - t * (24 + v * 6) });
+          }
+          d.lineStyle(2.4, 0x184248, 0.9);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y);
+          d.lineStyle(1.2, 0x4a8a8e, 0.6);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x - 0.8, pts[j].y, pts[j + 1].x - 0.8, pts[j + 1].y);
+          for (let j = 1; j < pts.length; j += 2) {
+            const p = pts[j];
+            d.fillStyle(0x9fe8e4, 0.7);
+            d.fillCircle(p.x, p.y, 1.2);
+          }
+        }
+      });
+    }
+    // The rock spires of the old planet: great jagged pillars of dark iron
+    // stone rising out of the red dust, lit on their left and cracked by old
+    // seams that catch the coolant's cold light, so the basin is broken up by
+    // its own standing stone and the frog can slip behind it.
+    for (let v = 0; v < 3; v++) {
+      bake(`spire-${v}`, 120, 140, (d) => {
+        softShadow(d, 64, 128, 76, 17, 0.2);
+        const tall = 84 + v * 8;
+        const top = 128 - tall;
+        const left = [
+          { x: 34, y: 128 },
+          { x: 40, y: 104 },
+          { x: 44, y: top + 34 },
+          { x: 52, y: top + 8 },
+          { x: 58, y: top }
+        ];
+        const right = [
+          { x: 72, y: top + 6 },
+          { x: 78, y: top + 36 },
+          { x: 84, y: 104 },
+          { x: 86, y: 128 }
+        ];
+        // The dark side of the spire.
+        d.fillStyle(0x1a1c26, 1);
+        d.fillPoints([...left, { x: 64, y: top - 6 }, ...right], true);
+        // Its lit face on the left.
+        d.fillStyle(0x3c4150, 1);
+        d.fillPoints([...left, { x: 60, y: top + 4 }, { x: 58, y: 128 }], true);
+        d.fillStyle(0x5a6074, 0.6);
+        d.fillPoints(
+          [
+            { x: 42, y: 126 },
+            { x: 46, y: 106 },
+            { x: 51, y: top + 36 },
+            { x: 56, y: top + 12 },
+            { x: 59, y: top + 10 },
+            { x: 54, y: top + 44 },
+            { x: 50, y: 126 }
+          ],
+          true
+        );
+        // Its old glowing seams.
+        for (let i = 0; i < 4; i++) {
+          const y0 = top + 20 + i * 20 + scatter(240 + v, i) * 8;
+          const x0 = 46 + scatter(242 + v, i) * 12;
+          const dx = 14 + scatter(244 + v, i) * 12;
+          d.lineStyle(2.4, 0x0c3036, 0.8);
+          d.lineBetween(x0, y0, x0 + dx, y0 + 8);
+          d.lineStyle(1.4, 0x6ff0e8, 0.75);
+          d.lineBetween(x0, y0, x0 + dx, y0 + 8);
+        }
+        // The red dust settled on its shoulders and round its foot.
+        for (let i = 0; i < 8; i++) {
+          d.fillStyle(0x8a4a30, 0.7);
+          d.fillCircle(38 + scatter(250 + v, i) * 44, 124 + scatter(252 + v, i) * 7, 4 + scatter(254 + v, i) * 4);
+        }
+      });
+    }
+    // The ancient alien spire: the landmark of the ruins, a tall obelisk of
+    // dark iron stone with the glyphs of the old ones cut down its face and
+    // lit in the coolant's cold light, its foot ringed with broken stones and
+    // the red dust banked about it.
+    bake('ruin-spire', 90, 120, (d) => {
+      d.fillStyle(0x0a0c12, 0.36);
+      d.fillEllipse(47, 112, 74, 18);
+      // Its foot ringed with broken stones.
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        d.fillStyle(0x2a2e3a, 1);
+        d.fillEllipse(45 + Math.cos(a) * 30, 108 + Math.sin(a) * 9, 8, 4);
+      }
+      // The obelisk: a tall tapering pillar of dark alien stone, lit along its
+      // left and dark on its right.
+      d.fillStyle(0x1a1c26, 1);
+      d.fillPoints(
+        [
+          { x: 27, y: 108 },
+          { x: 36, y: 40 },
+          { x: 42, y: 10 },
+          { x: 48, y: 10 },
+          { x: 54, y: 40 },
+          { x: 63, y: 108 }
+        ],
+        true
+      );
+      d.fillStyle(0x3c4150, 1);
+      d.fillPoints(
+        [
+          { x: 30, y: 106 },
+          { x: 38, y: 42 },
+          { x: 43, y: 13 },
+          { x: 46, y: 13 },
+          { x: 45, y: 42 },
+          { x: 43, y: 106 }
+        ],
+        true
+      );
+      d.fillStyle(0x6a7286, 0.5);
+      d.fillPoints(
+        [
+          { x: 33, y: 100 },
+          { x: 39, y: 46 },
+          { x: 43, y: 18 },
+          { x: 44.6, y: 18 },
+          { x: 42, y: 48 },
+          { x: 39, y: 100 }
+        ],
+        true
+      );
+      // Its glyphs cut down its face and lit with the coolant's light.
+      for (let i = 0; i < 4; i++) {
+        const gy = 26 + i * 17;
+        d.lineStyle(3.2, 0x0c2c32, 0.9);
+        d.lineBetween(45, gy, 45, gy + 10);
+        d.lineBetween(45, gy + 4, 51, gy + 1);
+        d.fillStyle(0x0c2c32, 0.9);
+        d.fillCircle(45, gy + 10, 2.6);
+        d.lineStyle(1.5, 0x6ff0e8, 0.85);
+        d.lineBetween(45, gy, 45, gy + 10);
+        d.lineBetween(45, gy + 4, 51, gy + 1);
+        d.fillStyle(0xd8fffc, 0.85);
+        d.fillCircle(45, gy + 10, 1.5);
+      }
+      // The heart of its glyphs: a glowing seed at its chest.
+      d.fillStyle(0x6ff0e8, 0.18);
+      d.fillCircle(45, 56, 13);
+      d.fillStyle(0xd8fffc, 0.9);
+      d.fillCircle(45, 56, 3.2);
+      // The red dust banked round its foot.
+      for (let i = 0; i < 8; i++) {
+        d.fillStyle(0x8a4a30, 0.6);
+        d.fillCircle(24 + scatter(260, i) * 44, 106 + scatter(262, i) * 8, 4 + scatter(264, i) * 4);
+      }
+    });
+    // The hull of a wrecked ship: a plate of dark alien metal seamed with
+    // rivets and lit along its edge, its old glyph still glowing in the
+    // coolant's light, so the frog rides the wreck across the coolant.
+    bake('hull-raft', 96, 34, (d) => {
+      d.fillStyle(0x04080e, 0.3);
+      d.fillEllipse(48, 26, 92, 10);
+      d.fillStyle(0x1a1c26, 1);
+      d.fillRoundedRect(6, 6, 84, 20, 8);
+      d.fillStyle(0x3a3e4c, 1);
+      d.fillRoundedRect(9, 8, 78, 14, 6);
+      d.fillStyle(0x6a7286, 0.5);
+      d.fillRect(14, 9, 68, 3);
+      d.lineStyle(1.4, 0x14161e, 0.8);
+      for (let i = 0; i < 5; i++) d.lineBetween(20 + i * 14, 8, 20 + i * 14, 26);
+      // Its old glyph, still lit.
+      d.lineStyle(1.6, 0x6ff0e8, 0.8);
+      d.lineBetween(44, 12, 44, 21);
+      d.lineBetween(44, 15, 51, 12);
+      d.fillStyle(0xd8fffc, 0.85);
+      d.fillCircle(44, 21, 1.4);
+      // Its rivets.
+      d.fillStyle(0x9aa4b8, 0.7);
+      for (let i = 0; i < 6; i++) d.fillCircle(12 + i * 14.4, 24, 1.4);
+    });
+    g.destroy();
+    return;
+  }
   if (universe.key === 'bog') {
     // An old cypress gone grey with age: its crown hung with curtains of grey
     // moss, its knees standing out of the mud round its foot, so the Open Bog
