@@ -241,6 +241,10 @@ export class TitleScene extends Phaser.Scene {
       // A fresh run teaches from the first lesson, if the lessons are still to be
       // learned at all.
       this.registry.remove('lesson');
+      // A run started with the lessons on is taught in the Open Bog for every
+      // life while they are still being learned: the run remembers here that
+      // it was started that way, and never changes it as it goes.
+      this.registry.set('tutorialRun', tutorialOn());
       // The bullfrog's boons are the run's: a fresh run meets a bullfrog that
       // has learned none of them.
       this.registry.remove('bossBoons');
@@ -259,8 +263,10 @@ export class TitleScene extends Phaser.Scene {
       this.registry.remove('score');
       this.registry.set('gems', BEGIN_GEMS);
       this.registry.remove('upgrades');
-      // The lessons are taught in a swamp of the player's own, not in the day's.
+      // The lessons are taught in a swamp of the player's own, not in the day's,
+      // and the day's swamp is never taught whichever universe it is dealt.
       if (this.registry.get('lesson') !== undefined) this.registry.remove('lesson');
+      this.registry.remove('tutorialRun');
       this.registry.remove('bossBoons');
       this.registry.set('daily', true);
       this.registry.set('seed', dailySeed());
