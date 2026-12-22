@@ -8,6 +8,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Swamp Boss Frog">
 <meta name="theme-color" content="#1b2a22">
+<!-- The intro video plays once on the first open of an app session. A reload
+     in the same session has already seen it, so the overlay is kept out of the
+     picture before the page is painted rather than flashing up and hiding. -->
+<script>
+  try {
+    if (sessionStorage.getItem('frog-swamp-intro')) {
+      document.documentElement.setAttribute('data-intro-seen', '');
+    }
+  } catch (e) {
+    // Storage that is closed simply shows the intro again.
+  }
+</script>
 <meta name="google-adsense-account" content="ca-pub-5050433542107774">
 <!-- Google AdSense: this code verifies the site and serves the game's ads.
      The H5 Ad Placement API's adBreak and adConfig are queued here, exactly as
@@ -29,14 +41,26 @@
     if (adScript) adScript.setAttribute('data-adbreak-test', 'on');
   }
 </script>
-<link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
-<link rel="icon" href="assets/icon.png">
+<!-- ?v=2 on the manifest and both icons: a phone that has kept the old icon
+     cached fetches the new one instead, and the new icon names itself anew. -->
+<link rel="manifest" href="./manifest.json?v=2">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=2">
+<link rel="icon" href="./assets/icon.png?v=2">
 <title>Swamp Boss Frog</title>
 <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
 <div id="stage"></div>
+
+<!-- The intro: the game's title in its video, over the start menu on the first
+     open of an app session. It is a plain overlay of the page, not a scene, so
+     the square video is kept whole in any shape of panel; src/intro.js takes
+     the overlay away when the video ends, is skipped, fails or has waited long
+     enough, and the menu beneath is left to take every tap. -->
+<div id="intro">
+  <video id="intro-video" src="./assets/intro.mp4" autoplay muted playsinline webkit-playsinline preload="auto"></video>
+  <button id="intro-skip" type="button">Skip</button>
+</div>
 
 <!-- Phaser is a classic script, not a module: it defines the global `Phaser`.
      Classic scripts run before module scripts, which are deferred, so main.js
