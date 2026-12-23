@@ -5,9 +5,9 @@
      rounded corner never shows a black or white edge. */
   color-scheme: dark;
 
-  --bg: #07130e;
-  --fg: #f4fbf2;
-  --muted: #8fbf9f;
+  --bg: #011710;
+  --fg: #e5faf4;
+  --muted: #5cb8ae;
 
   /* The status bar, the notch and the home indicator, as the browser reports
      them. The picture fills the whole screen; the game lays its words and its

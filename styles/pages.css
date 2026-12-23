@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
-  --bg: #1b2a22;
-  --card: #143028;
-  --ink: #eef8e8;
-  --muted: #b7d9b0;
-  --gold: #f2c230;
-  --line: rgba(159, 227, 160, 0.35);
+  --bg: #011710;
+  --card: #01382e;
+  --ink: #e5faf4;
+  --muted: #9ce8df;
+  --gold: #f3d83b;
+  --line: rgba(3, 163, 160, 0.4);
 }
 
 * {

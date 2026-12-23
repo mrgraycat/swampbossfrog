@@ -555,13 +555,9 @@ export class SwampScene extends Phaser.Scene {
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
-    this.layout(this.scale.gameSize);
-    // The follow eases toward the frog, and the view used for culling is only
-    // refreshed when the camera renders. Sit on the frog and refresh that view
-    // first, or the opening cull hides the ground under the frog.
-    this.cameras.main.centerOn(this.frog.x, this.frog.y);
     this.cameras.main.startFollow(this.frog, true, 0.12, 0.12);
-    this.cameras.main.preRender();
+
+    this.layout(this.scale.gameSize);
     this.scale.on('resize', this.layout, this);
     this.input.on('pointerdown', this.onTap, this);
     this.input.on('pointermove', this.onDrag, this);
@@ -605,7 +601,6 @@ export class SwampScene extends Phaser.Scene {
     loops.setSurf(0);
     loops.setHum(0);
     loops.setHollow(0);
-    loops.setDrone(0);
     clearSeed();
   }
 
@@ -615,7 +610,7 @@ export class SwampScene extends Phaser.Scene {
     // The camera draws the panel at the screen's own density, so the world view
     // is still about 560 px tall however many pixels are drawn with, and it
     // pulls back by as much as the frog has grown since the first level.
-    const viewH = Math.max(1, height - (isTouch() ? bandHeight(width, height) : 0));
+    const viewH = height - (isTouch() ? bandHeight(width, height) : 0);
     // A pull-back still running is ended at once, so it can never fight the
     // camera's new size as the panel changes.
     this.tweens.killTweensOf(this.cameras.main);
@@ -693,6 +688,47 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
+  // The stone walls of the old ruins: every wall cell is drawn as one of four
+  // old mossy blocks in the same band as the trees and the frog, so the frog
+  // is hidden behind a wall it is above and passes in front of one it is below,
+  // and every unbroken run of stone is one static body, so the frog slides
+  // along it and only a loaded hop clears it.
+  placeWalls() {
+    this.wallBodies = null;
+    this.wallCollider = null;
+    const walls = this.walls;
+    if (!walls) return;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (walls.cell[r * COLS + c] !== 1) continue;
+        const v = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
+        const key = `wall-${Math.floor(Math.abs(v - Math.floor(v)) * 4) % 4}`;
+        const tile = this.add.image((c + 0.5) * TILE, (r + 0.5) * TILE, key);
+        tile.setDepth(worldDepth((r + 1) * TILE));
+        this.scenery.push(tile);
+      }
+    }
+    this.wallBodies = this.physics.add.staticGroup();
+    for (const run of walls.runs) {
+      const img = this.wallBodies
+        .create(run.x + run.w / 2, run.y + run.h / 2, 'wall-hit')
+        .setVisible(false);
+      img.setDisplaySize(run.w, run.h);
+      img.refreshBody();
+    }
+    // The frog meets the stone like a tree's trunk: it slides along the wall,
+    // and while a loaded hop has it in the air it flies straight over it. A frog
+    // that landed on top of the stone walks on the wall, so the stone never
+    // pushes it off.
+    this.wallCollider = this.physics.add.collider(
+      this.frog,
+      this.wallBodies,
+      null,
+      () => !this.hopClearsWalls && !this.wallWalk,
+      this
+    );
+  }
+
   placeScenery() {
     const clearing = { x: WORLD_W / 2, y: WORLD_H / 2, r: 160 };
     this.obstacles = this.physics.add.staticGroup();
@@ -764,7 +800,7 @@ export class SwampScene extends Phaser.Scene {
     this.reeds = [];
     this.pads = [];
     for (let i = 0; i < 2100; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss', 'shallow']);
+      const p = this.clearPoint(['mud', 'moss', 'shallow']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
       const reed = plantAt(
@@ -846,6 +882,8 @@ export class SwampScene extends Phaser.Scene {
       // A universe that grows its own pads brings them here (the glade's
       // luminous lilies), and the rest keep the swamp's two lily pads.
       const padKeys = flora.pad;
+      // A pad lies flat on the surface, so it is always under the frog and never
+      // sorted against it: only things standing on the ground are.
       const pad = this.add
         .image(p.x, p.y, padKeys ? padKeys[Phaser.Math.Between(0, padKeys.length - 1)] : `lilypad-${Phaser.Math.Between(0, 1)}`)
         .setDepth(1)
@@ -1132,47 +1170,6 @@ export class SwampScene extends Phaser.Scene {
     this.frog.setScale(frogScale(this.state.bossLevel) / FROG_PLAY_SCALE);
     this.frog.setCollideWorldBounds(true);
     this.physics.add.collider(this.frog, this.obstacles);
-  }
-
-  // The stone walls of the old ruins: every wall cell is drawn as one of four
-  // dark iron blocks in the same band as the trees and the frog, so the frog
-  // is hidden behind a wall it is above and passes in front of one it is below,
-  // and every unbroken run of stone is one static body, so the frog slides
-  // along it and only a loaded hop clears it.
-  placeWalls() {
-    this.wallBodies = null;
-    this.wallCollider = null;
-    const walls = this.walls;
-    if (!walls) return;
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if (walls.cell[r * COLS + c] !== 1) continue;
-        const v = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
-        const key = `wall-${Math.floor(Math.abs(v - Math.floor(v)) * 4) % 4}`;
-        const tile = this.add.image((c + 0.5) * TILE, (r + 0.5) * TILE, key);
-        tile.setDepth(worldDepth((r + 1) * TILE));
-        this.scenery.push(tile);
-      }
-    }
-    this.wallBodies = this.physics.add.staticGroup();
-    for (const run of walls.runs) {
-      const img = this.wallBodies
-        .create(run.x + run.w / 2, run.y + run.h / 2, 'wall-hit')
-        .setVisible(false);
-      img.setDisplaySize(run.w, run.h);
-      img.refreshBody();
-    }
-    // The frog meets the stone like a tree's trunk: it slides along the wall,
-    // and while a loaded hop has it in the air it flies straight over it. A frog
-    // that landed on top of the stone walks on the wall, so the stone never
-    // pushes it off.
-    this.wallCollider = this.physics.add.collider(
-      this.frog,
-      this.wallBodies,
-      null,
-      () => !this.hopClearsWalls && !this.wallWalk,
-      this
-    );
   }
 
   // How many of a creature the swamp holds at the level the run has reached:
@@ -1586,9 +1583,10 @@ export class SwampScene extends Phaser.Scene {
   // steady instead of jumping.
   pullView() {
     const { width, height } = this.scale.gameSize;
-    const viewH = Math.max(1, height - (isTouch() ? bandHeight(width, height) : 0));
+    const viewH = height - (isTouch() ? bandHeight(width, height) : 0);
+    const dpr = pixelRatio();
     const cam = this.cameras.main;
-    const zoom = this.viewZoom(viewH) * pixelRatio();
+    const zoom = this.viewZoom(viewH) * dpr;
     if (Math.abs(cam.zoom - zoom) < 0.001) return;
     this.tweens.add({
       targets: cam,
@@ -1908,7 +1906,7 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['deep']);
       if (!p) continue;
       const log = {
-        sprite: this.add.image(p.x, p.y, (this.universe && this.universe.raft) || 'log').setDepth(6),
+        sprite: this.add.image(p.x, p.y, (this.universe && this.universe.raft) || 'log'),
         heading: Math.random() * Math.PI * 2,
         speed: LOG_SPEED
       };
@@ -2110,6 +2108,8 @@ export class SwampScene extends Phaser.Scene {
       frog.anims.timeScale = 0.45;
       return;
     }
+    // The crawl and the paddle play at the pace the frog is moving, so its legs
+    // keep up with the ground beneath it instead of treading at one set speed.
     if (key === `${pre}frog-walk`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 185, 0.55, 1.15);
     else if (key === `${pre}frog-swim`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 120, 0.55, 1.2);
     else frog.anims.timeScale = 1;
@@ -2876,9 +2876,8 @@ export class SwampScene extends Phaser.Scene {
     this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound + HOP_UP_TIME * up;
     this.hopCool = HOP_COOL + HOP_CHARGE_COOL * wound;
     this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound + HOP_UP_SPEED * up;
-    // A hop wound past the wall mark clears a low wall of the old ruins: the
-    // frog flies over the stone in the air, and is set on top of the wall and
-    // walks on it if it comes down on the stone.
+    // A hop wound past the wall mark clears a low stone wall of the old ruins:
+    // the frog flies over the stone and is drawn over every wall and tree.
     this.hopOverWalls = !!this.walls && wound >= HOP_WALL;
     this.hopClearsWalls = this.hopOverWalls;
     this.hopWallMarked = false;
@@ -2930,11 +2929,11 @@ export class SwampScene extends Phaser.Scene {
       // and the dots before it in the mint of a plain hop, so the load that
       // clears a wall is seen right at the frog's feet.
       const gold = !this.walls || (on && i >= 6 && k >= HOP_WALL);
-      g.fillStyle(on ? (gold ? 0xf2c230 : 0x9fe3a0) : 0x9fe3a0, on ? 1 : 0.35);
+      g.fillStyle(on ? (gold ? PAL.gold : PAL.mint) : PAL.mint, on ? 1 : 0.35);
       g.fillCircle(x, y, on ? 3.2 : 2.2);
     }
     // A glow gathering under the frog while the leap is wound.
-    g.fillStyle(0xf2c230, 0.08 + 0.16 * k);
+    g.fillStyle(PAL.gold, 0.08 + 0.16 * k);
     g.fillCircle(this.frog.x, this.frog.y, 26 * k + 6);
   }
 
@@ -2959,7 +2958,7 @@ export class SwampScene extends Phaser.Scene {
         const a0 = -Math.PI / 2 + (i / arcs) * Math.PI * 2;
         const a1 = -Math.PI / 2 + ((i + 0.7) / arcs) * Math.PI * 2;
         const on = i < lit;
-        g.lineStyle(on ? 3 : 1.5, on ? PAL.gold : PAL.mint, on ? 0.9 : 0.28);
+        g.lineStyle(on ? 3 : 1.5, on ? PAL.gold : PAL.mint, on ? 0.9 : 0.35);
         g.lineBetween(
           frog.x + Math.cos(a0) * r,
           frog.y + Math.sin(a0) * r,
@@ -3049,12 +3048,15 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // Slain creatures leave gems where they fell, and the frog picks them up by
-  // crawling over them, or with the tip of its tongue.
+  // crawling over them, or with the tip of its tongue. Each is a cut stone shown
+  // at its own size from a texture drawn at twice the detail, bobbing on the water
+  // and catching the light as it turns, so it reads as something worth swimming to.
   dropGems(x, y, n) {
     for (let i = 0; i < n; i++) {
       const g = this.add
         .image(x + Phaser.Math.Between(-16, 16), y + Phaser.Math.Between(-16, 16), 'gem')
-        .setDepth(8);
+        .setDepth(8)
+        .setDisplaySize(18, 18);
       this.tweens.add({
         targets: g,
         y: g.y - 7,
@@ -3063,8 +3065,53 @@ export class SwampScene extends Phaser.Scene {
         repeat: -1,
         ease: 'Sine.easeInOut'
       });
+      // The glint comes and goes slowly, out of step with the bob, so a handful of
+      // gems left by one creature never sparkle together.
+      this.tweens.add({
+        targets: g,
+        alpha: { from: 0.86, to: 1 },
+        scaleX: { from: 0.47, to: 0.5 },
+        scaleY: { from: 0.47, to: 0.5 },
+        duration: Phaser.Math.Between(900, 1500),
+        delay: Phaser.Math.Between(0, 600),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
       this.gemDrops.push(g);
     }
+  }
+
+  // A gem taken: a small gold sparkle where it lay and a ring running out over the
+  // water, so the pickup is felt as well as counted.
+  gemGlint(x, y) {
+    const g = this.add.graphics().setDepth(worldDepth(y + 8));
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 420,
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        const a = 1 - k;
+        g.clear();
+        g.lineStyle(2, PAL.goldHi, 0.75 * a);
+        g.strokeCircle(x, y, 4 + 14 * k);
+        // Four sparks thrown off the stone as it goes.
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + 0.6;
+          const d0 = 5 + 13 * k;
+          g.lineStyle(1.8, PAL.goldHi, a);
+          g.lineBetween(
+            x + Math.cos(ang) * d0,
+            y + Math.sin(ang) * d0,
+            x + Math.cos(ang) * (d0 + 4 * a + 1),
+            y + Math.sin(ang) * (d0 + 4 * a + 1)
+          );
+        }
+      },
+      onComplete: () => g.destroy()
+    });
   }
 
   collectGems(frog) {
@@ -3083,6 +3130,7 @@ export class SwampScene extends Phaser.Scene {
     this.challengeGem();
     haptic('tick');
     sfx.gem();
+    this.gemGlint(g.x, g.y);
     g.destroy();
   }
 
@@ -3612,8 +3660,7 @@ export class SwampScene extends Phaser.Scene {
     });
   }
 
-  popText(x, y, text) {
-    const t = this.add
+  popText(x, y, text) {    const t = this.add
       .text(x, y, text, {
         fontFamily: FONT,
         fontSize: '16px',
@@ -3670,9 +3717,9 @@ export class SwampScene extends Phaser.Scene {
       shift: !!shift,
       age: 0,
       g: this.add.graphics().setDepth(60),
-      label: mk(13, '#ffd27a', '', 'New Universe'),
-      name: mk(34, '#f4fbf2', '#07130e', u.name),
-      tagline: mk(14, '#bfe3ce', '', u.tagline),
+      label: mk(13, TEX.gold, '', 'New Universe'),
+      name: mk(34, TEX.ink, TEX.bgDeep, u.name),
+      tagline: mk(14, TEX.ink2, '', u.tagline),
       rings: [u.accent || PAL.gold, u.accent2 || PAL.goldHi, u.water || PAL.mint],
       veil: u.bg ? parseInt(String(u.bg).slice(1), 16) : PAL.bgDeep,
       chime: false
@@ -3734,9 +3781,9 @@ export class SwampScene extends Phaser.Scene {
 
   // The air of the place drifting around the view: embers rising from the
   // caldera's ground, soft snow falling slowly across the tundra, glowing
-  // spores bobbing up through the glade, or the low mist of the open bayou at
-  // dawn. Only a place with air of its own has any, and every other place is
-  // left clear.
+  // spores bobbing up through the glade, red dust blowing across Valles, or
+  // the low mist of the open bayou at dawn. Only a place with air of its own
+  // has any, and every other place is left clear.
   drawAir(now) {
     const g = this.airGfx;
     if (!g) return;
@@ -3779,8 +3826,7 @@ export class SwampScene extends Phaser.Scene {
     if (air === 'mist') {
       // Mist lies low over the bayou water: soft, slow wisps drifting across
       // the view at the height the ground is seen, fading in and out as they
-      // pass. By day the morning sun finds its way down through the leaves as
-      // soft warm dapples lying on the bayou.
+      // pass. By day the dawn sun breaks through it in a few low shafts.
       const night = this.state ? this.state.night || 0 : 0;
       for (let i = 0; i < 10; i++) {
         const lane = (((i * 0.6180339887) % 1) + 0.06 * Math.sin(t * 0.18 + i * 1.9) + 1) % 1;
@@ -3960,10 +4006,10 @@ export class SwampScene extends Phaser.Scene {
 
   // The night sky of a place with its own: a gentle aurora ribbon drifting
   // across the top of the view with the stars glinting over the snow, the
-  // stone lanterns of the shrine and the moon and silver path of the sunken
-  // coast, or the fireflies and the glowing hollow of the Elder Cypress in the
-  // open bayou — behind the HUD and never over the frog. Every other place
-  // keeps its plain night sky.
+  // stone lanterns of the shrine, the moon and silver path of the sunken
+  // coast, the fireflies and the glowing hollow of the Elder Cypress in the
+  // open bayou, or the ringed planet and moons over Valles — behind the HUD
+  // and never over the frog. Every other place keeps its plain night sky.
   drawSky(now) {
     const g = this.skyGfx;
     if (!g) return;
@@ -3974,86 +4020,6 @@ export class SwampScene extends Phaser.Scene {
     if (night < 0.05) return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
-    // A red planet at night: the stars are out over the basin, a great ringed
-    // planet hangs over the old ruins with two small moons beside it, and the
-    // glyphs of the ancient spire glow in the coolant's cold light.
-    if (sky === 'mars') {
-      const hash = (a, b) => {
-        const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-        return v - Math.floor(v);
-      };
-      // The stars, twinkling over the night's side of the sky.
-      for (let i = 0; i < 34; i++) {
-        const sx = view.x + ((i * 0.6180339887) % 1) * view.w;
-        const sy = view.y + ((i * 0.381966 + 0.03) % 0.46) * view.h;
-        const tw = 0.5 + 0.5 * Math.sin(t * (1 + (i % 5) * 0.27) + i * 2.3);
-        const a = night * (0.2 + 0.6 * tw);
-        g.fillStyle(0xdfe8ff, a * 0.3);
-        g.fillCircle(sx, sy, 2.8);
-        g.fillStyle(0xffffff, a);
-        g.fillCircle(sx, sy, 0.9);
-      }
-      // The ringed planet: a great pale gold world with its bright ring
-      // tilted across it, hanging high over the red dust.
-      const px = view.x + view.w * 0.66;
-      const py = view.y + view.h * 0.14;
-      const p = night * (0.92 + 0.08 * Math.sin(t * 0.7));
-      g.fillStyle(0xffe0a8, 0.07 * p);
-      g.fillCircle(px, py, 46);
-      g.fillStyle(0xffd090, 0.16 * p);
-      g.fillCircle(px, py, 24);
-      g.fillStyle(0xffe4b0, 0.9 * p);
-      g.fillCircle(px, py, 13);
-      // Its bands, and the bright ring drawn over it.
-      g.fillStyle(0xd8a060, 0.5 * p);
-      g.fillEllipse(px, py - 4, 24, 3.4);
-      g.fillEllipse(px, py + 4, 22, 3);
-      g.lineStyle(2.6, 0xfff2d0, 0.75 * p);
-      g.strokeEllipse(px, py + 1, 46, 12);
-      g.lineStyle(1.2, 0xfff6dc, 0.45 * p);
-      g.strokeEllipse(px, py + 1, 54, 15);
-      // Its two small moons, one chasing the other across the sky.
-      for (const [mx, my, mr] of [
-        [view.x + view.w * 0.22, view.y + view.h * 0.17, 4.6],
-        [view.x + view.w * 0.3, view.y + view.h * 0.34, 2.8]
-      ]) {
-        g.fillStyle(0xffe8d0, 0.1 * night);
-        g.fillCircle(mx, my, mr * 3.4);
-        g.fillStyle(0xfff0e0, 0.85 * night);
-        g.fillCircle(mx, my, mr);
-        g.fillStyle(0xd8ccb8, 0.5 * night);
-        g.fillCircle(mx - mr * 0.3, my - mr * 0.3, mr * 0.36);
-      }
-      // The glyphs of the ancient spire glowing where it stands, pulsing
-      // softly with the coolant's cold light.
-      if (this.markSpot) {
-        const m = this.markSpot;
-        const pulse = 0.75 + 0.25 * Math.sin(t * 1.2 + 0.5);
-        const k = night * pulse;
-        g.fillStyle(0x6ff0e8, 0.14 * k);
-        g.fillCircle(m.x, m.y - 78, 30);
-        g.fillStyle(0xa8f6f0, 0.24 * k);
-        g.fillCircle(m.x, m.y - 78, 15);
-        g.fillStyle(0xd8fffc, 0.85 * k);
-        g.fillCircle(m.x, m.y - 78, 4.4);
-        for (let i = 0; i < 4; i++) {
-          g.lineStyle(2.2, 0xb8fffa, 0.8 * k);
-          g.lineBetween(m.x, m.y - 123 + i * 25.5, m.x, m.y - 123 + i * 25.5 + 15);
-        }
-      }
-      // A few glints of the coolant caught in the dust over the basin.
-      for (let i = 0; i < 12; i++) {
-        const x = view.x + hash(i * 1.9, 0.7) * view.w;
-        const y = view.y + (0.2 + hash(i * 2.7, 1.3) * 0.7) * view.h;
-        const tw = 0.5 + 0.5 * Math.sin(t * (0.8 + (i % 4) * 0.3) + i * 2.3);
-        const a = night * (0.12 + 0.5 * tw);
-        g.fillStyle(0x6ff0e8, 0.2 * a);
-        g.fillCircle(x, y, 3);
-        g.fillStyle(0xd8fffc, 0.8 * a);
-        g.fillCircle(x, y, 1);
-      }
-      return;
-    }
     // A lantern-lit garden: each stone lantern's window glows warm at night,
     // pulsing slowly and breathing a soft halo round it, so the garden is known
     // by its light and never left in the dark.
@@ -4194,6 +4160,86 @@ export class SwampScene extends Phaser.Scene {
         g.fillCircle(p.x - 3, p.y - 35, 13);
         g.fillStyle(0xfff4cc, 0.85 * k);
         g.fillCircle(p.x - 3, p.y - 35, 4.2);
+      }
+      return;
+    }
+    // A red planet at night: the stars are out over the basin, a great ringed
+    // planet hangs over the old ruins with two small moons beside it, and the
+    // glyphs of the ancient spire glow in the coolant's cold light.
+    if (sky === 'mars') {
+      const hash = (a, b) => {
+        const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      // The stars, twinkling over the night's side of the sky.
+      for (let i = 0; i < 34; i++) {
+        const sx = view.x + ((i * 0.6180339887) % 1) * view.w;
+        const sy = view.y + ((i * 0.381966 + 0.03) % 0.46) * view.h;
+        const tw = 0.5 + 0.5 * Math.sin(t * (1 + (i % 5) * 0.27) + i * 2.3);
+        const a = night * (0.2 + 0.6 * tw);
+        g.fillStyle(0xdfe8ff, a * 0.3);
+        g.fillCircle(sx, sy, 2.8);
+        g.fillStyle(0xffffff, a);
+        g.fillCircle(sx, sy, 0.9);
+      }
+      // The ringed planet: a great pale gold world with its bright ring
+      // tilted across it, hanging high over the red dust.
+      const px = view.x + view.w * 0.66;
+      const py = view.y + view.h * 0.14;
+      const p = night * (0.92 + 0.08 * Math.sin(t * 0.7));
+      g.fillStyle(0xffe0a8, 0.07 * p);
+      g.fillCircle(px, py, 46);
+      g.fillStyle(0xffd090, 0.16 * p);
+      g.fillCircle(px, py, 24);
+      g.fillStyle(0xffe4b0, 0.9 * p);
+      g.fillCircle(px, py, 13);
+      // Its bands, and the bright ring drawn over it.
+      g.fillStyle(0xd8a060, 0.5 * p);
+      g.fillEllipse(px, py - 4, 24, 3.4);
+      g.fillEllipse(px, py + 4, 22, 3);
+      g.lineStyle(2.6, 0xfff2d0, 0.75 * p);
+      g.strokeEllipse(px, py + 1, 46, 12);
+      g.lineStyle(1.2, 0xfff6dc, 0.45 * p);
+      g.strokeEllipse(px, py + 1, 54, 15);
+      // Its two small moons, one chasing the other across the sky.
+      for (const [mx, my, mr] of [
+        [view.x + view.w * 0.22, view.y + view.h * 0.17, 4.6],
+        [view.x + view.w * 0.3, view.y + view.h * 0.34, 2.8]
+      ]) {
+        g.fillStyle(0xffe8d0, 0.1 * night);
+        g.fillCircle(mx, my, mr * 3.4);
+        g.fillStyle(0xfff0e0, 0.85 * night);
+        g.fillCircle(mx, my, mr);
+        g.fillStyle(0xd8ccb8, 0.5 * night);
+        g.fillCircle(mx - mr * 0.3, my - mr * 0.3, mr * 0.36);
+      }
+      // The glyphs of the ancient spire glowing where it stands, pulsing
+      // softly with the coolant's cold light.
+      if (this.markSpot) {
+        const m = this.markSpot;
+        const pulse = 0.75 + 0.25 * Math.sin(t * 1.2 + 0.5);
+        const k = night * pulse;
+        g.fillStyle(0x6ff0e8, 0.14 * k);
+        g.fillCircle(m.x, m.y - 78, 30);
+        g.fillStyle(0xa8f6f0, 0.24 * k);
+        g.fillCircle(m.x, m.y - 78, 15);
+        g.fillStyle(0xd8fffc, 0.85 * k);
+        g.fillCircle(m.x, m.y - 78, 4.4);
+        for (let i = 0; i < 4; i++) {
+          g.lineStyle(2.2, 0xb8fffa, 0.8 * k);
+          g.lineBetween(m.x, m.y - 123 + i * 25.5, m.x, m.y - 123 + i * 25.5 + 15);
+        }
+      }
+      // A few glints of the coolant caught in the dust over the basin.
+      for (let i = 0; i < 12; i++) {
+        const x = view.x + hash(i * 1.9, 0.7) * view.w;
+        const y = view.y + (0.2 + hash(i * 2.7, 1.3) * 0.7) * view.h;
+        const tw = 0.5 + 0.5 * Math.sin(t * (0.8 + (i % 4) * 0.3) + i * 2.3);
+        const a = night * (0.12 + 0.5 * tw);
+        g.fillStyle(0x6ff0e8, 0.2 * a);
+        g.fillCircle(x, y, 3);
+        g.fillStyle(0xd8fffc, 0.8 * a);
+        g.fillCircle(x, y, 1);
       }
       return;
     }
