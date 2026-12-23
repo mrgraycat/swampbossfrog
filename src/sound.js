@@ -9,10 +9,7 @@
 let ctx = null;
 let master = null;
 let muted = false;
-// How many ads are holding the sound down, without changing the player's mute.
-let silenceHolds = 0;
 let noiseBuf = null;
-let muteListener = null;
 
 // iOS will not let audio start until the user touches the screen, so the first
 // tap or key press starts the audio context, and every later call is fine.
@@ -29,7 +26,7 @@ function audio() {
     return null;
   }
   master = ctx.createGain();
-  applyGain();
+  master.gain.value = muted ? 0 : 0.5;
   master.connect(ctx.destination);
   loadSamples(ctx);
   return ctx;
@@ -48,7 +45,7 @@ function noise(c) {
 // A tone that rises or falls from one pitch to another, fading as it goes.
 function tone({ from, to = from, dur = 0.15, type = 'sine', gain = 0.2, delay = 0 }) {
   const c = audio();
-  if (!c || muted || silenceHolds > 0) return;
+  if (!c || muted) return;
   const t = c.currentTime + delay;
   const osc = c.createOscillator();
   const amp = c.createGain();
@@ -67,7 +64,7 @@ function tone({ from, to = from, dur = 0.15, type = 'sine', gain = 0.2, delay = 
 // A burst of noise through a filter: a splash, a hiss, a thud of water.
 function burst({ dur = 0.2, gain = 0.15, freq = 900, q = 1, type = 'bandpass', sweep = 0, delay = 0 }) {
   const c = audio();
-  if (!c || muted || silenceHolds > 0) return;
+  if (!c || muted) return;
   const t = c.currentTime + delay;
   const src = c.createBufferSource();
   src.buffer = noise(c);
@@ -191,7 +188,7 @@ function applySample(key) {
 function playSample(key, gain) {
   const c = audio();
   const buf = samples[key];
-  if (!c || !buf || muted || silenceHolds > 0) return;
+  if (!c || !buf || muted) return;
   const src = c.createBufferSource();
   src.buffer = buf;
   const amp = c.createGain();
@@ -390,6 +387,33 @@ export const sfx = {
   sparkle() {
     tone({ from: 880, dur: 0.9, type: 'sine', gain: 0.03 });
     tone({ from: 1320, dur: 0.8, type: 'sine', gain: 0.02, delay: 0.12 });
+  },
+  // A ride that creaks as it drifts: a slow, low wooden note with a grain of
+  // dry noise over it, quiet under the water.
+  creak() {
+    tone({ from: 150, to: 110, dur: 0.42, type: 'sawtooth', gain: 0.05 });
+    burst({ dur: 0.22, gain: 0.035, freq: 720, sweep: -180, q: 1.1, delay: 0.04 });
+  },
+  // A coolant hull hissing on the water: a soft, high whisper of air.
+  hiss() {
+    burst({ dur: 0.5, gain: 0.035, freq: 2600, sweep: -400, q: 0.9 });
+    tone({ from: 480, to: 420, dur: 0.4, type: 'sine', gain: 0.025, delay: 0.05 });
+  },
+  // A charred log crackling: a few tiny dry ticks of embers.
+  crackle() {
+    for (let i = 0; i < 3; i++) {
+      burst({ dur: 0.03, gain: 0.035, freq: 1500 + i * 340, q: 1.8, delay: i * 0.08 });
+    }
+  },
+  // An ice floe creaking and scraping: one short high squeal and a low grind.
+  iceScrape() {
+    tone({ from: 980, to: 720, dur: 0.22, type: 'triangle', gain: 0.03 });
+    burst({ dur: 0.3, gain: 0.03, freq: 1900, sweep: -500, q: 1.2, delay: 0.04 });
+  },
+  // A soft plip of water: a pad taking a frog's weight as it climbs on.
+  plip() {
+    tone({ from: 560, to: 260, dur: 0.12, type: 'sine', gain: 0.08 });
+    burst({ dur: 0.06, gain: 0.04, freq: 1300, q: 1.4, delay: 0.02 });
   },
   // A menu tap.
   tap() {
@@ -640,7 +664,7 @@ export function isMuted() {
 
 export function setMuted(on) {
   muted = on;
-  applyGain();
+  if (master) master.gain.value = on ? 0 : 0.5;
   if (on) {
     loops.setRain(0);
     loops.setSwim(0);
@@ -656,29 +680,6 @@ export function setMuted(on) {
   } else {
     loops.setAmbience(1);
   }
-  if (muteListener) muteListener(on);
-}
-
-// An ad covers the game. The player's own mute is left as it is: the master
-// gain goes quiet for the ad, and comes back to whatever they had chosen.
-export function holdSilence() {
-  silenceHolds += 1;
-  applyGain();
-}
-
-export function releaseSilence() {
-  silenceHolds = Math.max(0, silenceHolds - 1);
-  applyGain();
-}
-
-// Told when the player flips the speaker, so an ad can match the game's sound.
-export function onMuteChange(fn) {
-  muteListener = fn;
-}
-
-function applyGain() {
-  if (!master) return;
-  master.gain.value = muted || silenceHolds > 0 ? 0 : 0.5;
 }
 
 // iOS starts audio only after a touch, so the first gesture anywhere opens it.
