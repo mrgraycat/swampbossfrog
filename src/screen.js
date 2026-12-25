@@ -28,6 +28,11 @@ export function installScreenFit(game) {
   const query = window.matchMedia('(orientation: landscape)');
   let landscape = query.matches;
   let timers = [];
+  // Whether a run is in progress. While it is, the footer steps out of the
+  // page's column and the stage takes the whole viewport, as on the Home
+  // Screen; the Start Menu and the other menus keep the footer below the game.
+  let playing = false;
+  let scenesWired = false;
 
   // A finger that was down when the phone turned is no longer on a control.
   const release = () => {
@@ -116,10 +121,11 @@ export function installScreenFit(game) {
   // to edge, and the safe area inside it keeps the readings and the controls
   // clear. Taking the smaller one left a dark strip of page below the game.
   //
-  // In an ordinary browser tab the page also carries the site footer under the
-  // stage. There the body's flex column gives the stage the height left over
-  // above the footer, and the stage is measured from that box instead of being
-  // pinned over it, so the footer stays visible and nothing covers the canvas.
+  // In an ordinary browser tab the stage is the page's flex column item: the
+  // footer sits below it when the Start Menu or a menu is showing, and while a
+  // run is in progress the hidden-footer attribute lets the stage take the
+  // whole viewport. Measuring the stage box in both states keeps the canvas and
+  // the touch controls fitted to exactly the space the page gives the game.
   const clearPin = () => {
     stage.style.position = '';
     stage.style.left = '';
@@ -132,8 +138,7 @@ export function installScreenFit(game) {
 
   const pin = () => {
     if (!stage) return null;
-    const footerShown = !!footer && window.getComputedStyle(footer).display !== 'none';
-    if (inStandalone() || !footerShown) {
+    if (inStandalone() || !footer) {
       const vv = window.visualViewport;
       const width = Math.round(Math.max(vv ? vv.width : 0, window.innerWidth));
       const height = Math.round(Math.max(vv ? vv.height : 0, window.innerHeight));
@@ -156,6 +161,7 @@ export function installScreenFit(game) {
   };
 
   const refit = () => {
+    if (!scenesWired) wireScenes();
     const box = pin();
     const moved = publish();
     if (!box || !game.isBooted || !game.scale || !game.canvas) {
@@ -205,6 +211,38 @@ export function installScreenFit(game) {
       timers.push(window.setTimeout(refit, ms));
     });
   };
+
+  // Show or put away the site footer for a run. Toggling the attribute changes
+  // the page's column, so the stage is measured and Phaser is resized right
+  // away, and the safe-area insets follow the footer in refit.
+  const setPlaying = (on) => {
+    const next = !!on;
+    if (playing === next) return;
+    playing = next;
+    if (next) document.documentElement.setAttribute('data-playing', 'true');
+    else document.documentElement.removeAttribute('data-playing');
+    settle();
+  };
+
+  // Watch the play and start scenes, attaching once the scenes exist. A life
+  // spent or a run restarted keeps the Swamp scene in play without going
+  // through the Start Menu, so the footer stays away; returning to the Start
+  // Menu starts Title and brings it back.
+  const wireScenes = () => {
+    if (scenesWired || !game.isBooted || !game.scene) return;
+    const swamp = game.scene.getScene('Swamp');
+    const title = game.scene.getScene('Title');
+    if (!swamp || !title) return;
+    scenesWired = true;
+    swamp.events.on('start', () => setPlaying(true));
+    title.events.on('start', () => setPlaying(false));
+    if (game.scene.isActive('Swamp')) setPlaying(true);
+  };
+
+  // The scenes are built during boot: wire them as soon as the first frame or
+  // the first resize measure runs, whichever comes first.
+  if (!game.isBooted) game.events.once('prestep', wireScenes);
+  wireScenes();
 
   // The insets are read before the first screen is laid out, so nothing is ever
   // drawn under the island or the home indicator, not even for a frame.

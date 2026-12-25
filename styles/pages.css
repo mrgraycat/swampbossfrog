@@ -120,6 +120,7 @@ nav a.primary {
   border-color: #ffe7a3;
   background: var(--gold);
   color: #12241b;
+  -webkit-text-fill-color: #12241b;
 }
 
 nav a[aria-current="page"] {

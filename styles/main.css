@@ -73,6 +73,13 @@ body {
   touch-action: none;
 }
 
+/* While a run is in progress the footer steps out of the page's column and the
+   stage takes the whole viewport, so the playfield and its controls fill the
+   screen. Returning to the Start Menu puts the footer back below the stage. */
+html[data-playing] #site-footer {
+  display: none;
+}
+
 #stage canvas {
   display: block;
   /* The scale manager can leave a centering margin from the size before a
@@ -255,6 +262,7 @@ html[data-intro-seen] #intro {
   border-color: #ffe7a3;
   background: var(--page-gold);
   color: #12241b;
+  -webkit-text-fill-color: #12241b;
 }
 
 /* A tall phone: the description sits above a single row of quiet text links, so
@@ -300,7 +308,10 @@ html[data-intro-seen] #intro {
   }
 
   #site-footer nav a.primary {
+    border: 0;
+    background: none;
     color: var(--page-gold);
+    -webkit-text-fill-color: var(--page-gold);
   }
 }
 
@@ -348,6 +359,7 @@ html[data-intro-seen] #intro {
 
   #site-footer nav a.primary {
     color: var(--page-gold);
+    -webkit-text-fill-color: var(--page-gold);
   }
 }
 
