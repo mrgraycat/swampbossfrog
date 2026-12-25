@@ -22,6 +22,9 @@ const EDGES = [
 
 export function installScreenFit(game) {
   const stage = document.getElementById('stage');
+  const footer = document.getElementById('site-footer');
+  const standalone = window.matchMedia('(display-mode: standalone)');
+  const inStandalone = () => standalone.matches || window.navigator.standalone === true;
   const query = window.matchMedia('(orientation: landscape)');
   let landscape = query.matches;
   let timers = [];
@@ -73,12 +76,17 @@ export function installScreenFit(game) {
   };
 
   // Hands the insets to the game. They are kept whole in intent.js, where every
-  // screen reads them when it lays itself out.
+  // screen reads them when it lays itself out. In an ordinary browser tab the
+  // footer below the stage takes the home indicator onto itself, so the game
+  // does not also inset the bottom of the stage above it.
   const publish = () => {
     const style = getComputedStyle(probe);
+    const footerShown = !!footer && window.getComputedStyle(footer).display !== 'none';
+    const footerHoldsBottom = footerShown && !inStandalone();
     let moved = false;
     for (const [name, prop] of EDGES) {
-      const value = inset(style, prop);
+      let value = inset(style, prop);
+      if (name === 'bottom' && footerHoldsBottom) value = 0;
       if (safeArea[name] !== value) {
         safeArea[name] = value;
         moved = true;
@@ -99,27 +107,51 @@ export function installScreenFit(game) {
     }
   };
 
-  // Pin #stage to the whole visible viewport. A fixed box with an explicit size
-  // does not grow when the canvas still has the previous size, which is what
-  // left the game as a strip after Safari rotated. The visible viewport the
-  // browser reports can be smaller than the screen the page is drawn on — an app
-  // view often leaves the home indicator's strip out of it — so the larger of the
-  // two is what the picture fills: the game is drawn edge to edge, and the safe
-  // area inside it keeps the readings and the controls clear. Taking the smaller
-  // one left a dark strip of page below the game.
+  // Pin #stage to the whole visible viewport in a Home Screen app. A fixed box
+  // with an explicit size does not grow when the canvas still has the previous
+  // size, which is what left the game as a strip after Safari rotated. The
+  // visible viewport the browser reports can be smaller than the screen the page
+  // is drawn on — an app view often leaves the home indicator's strip out of it
+  // — so the larger of the two is what the picture fills: the game is drawn edge
+  // to edge, and the safe area inside it keeps the readings and the controls
+  // clear. Taking the smaller one left a dark strip of page below the game.
+  //
+  // In an ordinary browser tab the page also carries the site footer under the
+  // stage. There the body's flex column gives the stage the height left over
+  // above the footer, and the stage is measured from that box instead of being
+  // pinned over it, so the footer stays visible and nothing covers the canvas.
+  const clearPin = () => {
+    stage.style.position = '';
+    stage.style.left = '';
+    stage.style.top = '';
+    stage.style.right = '';
+    stage.style.bottom = '';
+    stage.style.width = '';
+    stage.style.height = '';
+  };
+
   const pin = () => {
     if (!stage) return null;
-    const vv = window.visualViewport;
-    const width = Math.round(Math.max(vv ? vv.width : 0, window.innerWidth));
-    const height = Math.round(Math.max(vv ? vv.height : 0, window.innerHeight));
+    const footerShown = !!footer && window.getComputedStyle(footer).display !== 'none';
+    if (inStandalone() || !footerShown) {
+      const vv = window.visualViewport;
+      const width = Math.round(Math.max(vv ? vv.width : 0, window.innerWidth));
+      const height = Math.round(Math.max(vv ? vv.height : 0, window.innerHeight));
+      if (width < 50 || height < 50) return null;
+      stage.style.position = 'fixed';
+      stage.style.left = '0px';
+      stage.style.top = '0px';
+      stage.style.right = 'auto';
+      stage.style.bottom = 'auto';
+      stage.style.width = `${width}px`;
+      stage.style.height = `${height}px`;
+      return { w: width, h: height };
+    }
+    clearPin();
+    const rect = stage.getBoundingClientRect();
+    const width = Math.round(rect.width || window.innerWidth);
+    const height = Math.round(rect.height || window.innerHeight);
     if (width < 50 || height < 50) return null;
-    stage.style.position = 'fixed';
-    stage.style.left = '0px';
-    stage.style.top = '0px';
-    stage.style.right = 'auto';
-    stage.style.bottom = 'auto';
-    stage.style.width = `${width}px`;
-    stage.style.height = `${height}px`;
     return { w: width, h: height };
   };
 

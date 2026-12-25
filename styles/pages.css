@@ -94,7 +94,7 @@ nav {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 16px;
+  margin: 16px 0 18px;
 }
 
 a {
@@ -120,4 +120,47 @@ nav a.primary {
   border-color: #ffe7a3;
   background: var(--gold);
   color: #12241b;
+}
+
+nav a[aria-current="page"] {
+  border-color: var(--gold);
+}
+
+/* Compact guide tables: on a narrow phone the wrapper scrolls sideways while
+   the rest of the page keeps its ordinary reading width. */
+.table-wrap {
+  margin: 0 0 16px;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+th,
+td {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+td strong {
+  color: var(--ink);
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  color: var(--ink);
 }

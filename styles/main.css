@@ -9,6 +9,14 @@
   --fg: #e5faf4;
   --muted: #5cb8ae;
 
+  /* The guide pages' own colours, reused by the footer so the game and the
+     written guides read as one site. */
+  --page-card: #01382e;
+  --page-ink: #e5faf4;
+  --page-muted: #9ce8df;
+  --page-gold: #f3d83b;
+  --page-line: rgba(3, 163, 160, 0.4);
+
   /* The status bar, the notch and the home indicator, as the browser reports
      them. The picture fills the whole screen; the game lays its words and its
      controls out inside this inset, so nothing the player must read or press is
@@ -43,18 +51,26 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The stage fills the visible viewport, edge to edge, and src/screen.js pins it
-   there: the game draws behind the status bar and the home indicator, and the
-   safe area is applied inside the game's own layout rather than by shrinking the
-   picture. Until that runs the stage already fills the screen, so no strip of
-   page is ever left around the game. */
+/* The channel page carries the game stage over a short site footer. The body
+   is the column that holds them, so the stage gets the height the footer leaves
+   and the page itself never scrolls or covers a touch control. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The stage fills the visible viewport above the footer, edge to edge, and
+   src/screen.js measures it there: the game draws behind the status bar and the
+   home indicator, and the safe area is applied inside the game's own layout
+   rather than by shrinking the picture. Until that runs the stage already fills
+   the space, so no strip of page is ever left around the game. */
 #stage {
-  position: fixed;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
   overflow: hidden;
+  touch-action: none;
 }
 
 #stage canvas {
@@ -156,4 +172,216 @@ html[data-intro-seen] #intro {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   pointer-events: auto;
+}
+
+/* The site footer under the game stage, in the same dark swamp palette and type
+   as the pages: the game's short description and the way to the guides. It is
+   part of the page's own layout, never hidden from a visitor or a crawler, and
+   it is left out of a Home Screen app so the game stays edge to edge. */
+#site-footer {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  padding:
+    10px calc(14px + env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px))
+    calc(14px + env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--page-line);
+  background: var(--bg);
+  color: var(--page-muted);
+  font-family: -apple-system, system-ui, sans-serif;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+
+#site-footer .footer-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+#site-footer .footer-about {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#site-footer .footer-kicker {
+  margin: 0 0 2px;
+  color: var(--page-gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#site-footer .footer-copy {
+  margin: 0;
+  color: var(--page-muted);
+  font-size: 11.5px;
+  line-height: 1.38;
+}
+
+#site-footer nav {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 22rem;
+  margin: 0;
+}
+
+#site-footer nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1.5px solid var(--page-line);
+  border-radius: 999px;
+  background: var(--page-card);
+  color: var(--page-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+#site-footer nav a.primary {
+  border-color: #ffe7a3;
+  background: var(--page-gold);
+  color: #12241b;
+}
+
+/* A tall phone: the description sits above a single row of quiet text links, so
+   the footer stays short and the swamp keeps most of the screen. */
+@media (max-width: 640px) {
+  #site-footer {
+    padding-top: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #site-footer .footer-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  #site-footer .footer-kicker {
+    display: none;
+  }
+
+  #site-footer .footer-copy {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  #site-footer nav {
+    max-width: none;
+    justify-content: flex-start;
+    gap: 2px 10px;
+  }
+
+  #site-footer nav a {
+    min-height: 0;
+    padding: 5px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--page-ink);
+    font-size: 11.5px;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  #site-footer nav a.primary {
+    color: var(--page-gold);
+  }
+}
+
+/* A phone held sideways or a very short window: one tight strip under the game,
+   with the description and links side by side, leaving the playfield the rest. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #site-footer {
+    padding-top: 6px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #site-footer .footer-inner {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  #site-footer .footer-kicker {
+    display: none;
+  }
+
+  #site-footer .footer-copy {
+    font-size: 10px;
+    line-height: 1.28;
+  }
+
+  #site-footer nav {
+    max-width: 11rem;
+    justify-content: flex-end;
+    gap: 2px 8px;
+  }
+
+  #site-footer nav a,
+  #site-footer nav a.primary {
+    min-height: 0;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 10.5px;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+
+  #site-footer nav a.primary {
+    color: var(--page-gold);
+  }
+}
+
+/* The Home Screen app is the game and nothing else: no footer, no bars, and the
+   stage fixed to the whole screen as it always was. The same rule follows the
+   class the head sets for iOS versions that report standalone only that way. */
+@media (display-mode: standalone) {
+  #site-footer {
+    display: none;
+  }
+
+  #stage {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    flex: none;
+  }
+}
+
+html.pwa-standalone #site-footer {
+  display: none;
+}
+
+html.pwa-standalone #stage {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  flex: none;
 }
