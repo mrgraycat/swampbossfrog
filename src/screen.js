@@ -24,7 +24,9 @@ export function installScreenFit(game) {
   const stage = document.getElementById('stage');
   const footer = document.getElementById('site-footer');
   const standalone = window.matchMedia('(display-mode: standalone)');
-  const inStandalone = () => standalone.matches || window.navigator.standalone === true;
+  const inCapacitor = () =>
+    !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const inStandalone = () => standalone.matches || window.navigator.standalone === true || inCapacitor();
   const query = window.matchMedia('(orientation: landscape)');
   let landscape = query.matches;
   let timers = [];

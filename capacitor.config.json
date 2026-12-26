@@ -1,0 +1,27 @@
+{
+  "appId": "com.swampbossfrog.app",
+  "appName": "Swamp Boss Frog",
+  "webDir": "dist",
+  "backgroundColor": "#011710",
+  "zoomEnabled": false,
+  "loggingBehavior": "debug",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "backgroundColor": "#011710"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    }
+  }
+}

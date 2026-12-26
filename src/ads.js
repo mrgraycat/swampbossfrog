@@ -16,6 +16,43 @@ import { intent } from './intent.js';
 // loading ads.
 export const PUBLISHER_ID = 'ca-pub-5050433542107774';
 
+// Google AdMob inside the native Capacitor app (iOS and Android). The web site
+// keeps the AdSense path below untouched. While this is true every native ad
+// request is made as a test ad and as a non-personalized ad (npa), so no iOS
+// App Tracking Transparency prompt is needed yet. Set it false for production
+// ad units once the AdMob account is live.
+export const ADMOB_TESTING = true;
+
+// Native AdMob ad units, one pair per platform.
+const ADMOB_IDS = {
+  ios: {
+    rewarded: 'ca-app-pub-5050433542107774/6638739428',
+    interstitial: 'ca-app-pub-5050433542107774/8059632309'
+  },
+  android: {
+    rewarded: 'ca-app-pub-5050433542107774/5924423557',
+    interstitial: 'ca-app-pub-5050433542107774/5509848401'
+  }
+};
+
+// True inside the Capacitor shell, false in every browser tab and Home Screen PWA.
+export function isNativeShell() {
+  try {
+    const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+    return !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+  } catch {
+    return false;
+  }
+}
+
+// The AdMob plugin object Capacitor injects into the WebView before any page
+// script runs. It has no module import: the native bridge provides it.
+function nativeAdMob() {
+  if (!isNativeShell()) return null;
+  const cap = window.Capacitor;
+  return (cap && cap.Plugins && cap.Plugins.AdMob) || null;
+}
+
 // The run summary can offer one interstitial, type "next", when the player
 // starts another run from that screen. It never runs during play, and it is
 // skipped entirely while ads are off. Set this false to keep only the two
@@ -73,6 +110,7 @@ export function testModeRequested() {
 // ?ads=test. Callers use it to decide whether to load the script and whether
 // to ask for an ad.
 export function adsEnabled() {
+  if (isNativeShell()) return !!nativeAdMob();
   return publisherConfigured() || testModeRequested();
 }
 
@@ -97,6 +135,12 @@ export function adBusy() {
 
 export function installAds() {
   if (installed || !adsEnabled()) return;
+  if (nativeAdMob()) {
+    installed = true;
+    syncNativeAdSound();
+    onMuteChange(() => syncNativeAdSound());
+    return;
+  }
   if (typeof document === 'undefined' || !document.head) return;
   installed = true;
 
@@ -149,6 +193,7 @@ export function installAds() {
 // adBreakDone. Resolves even when no ad is shown, the script never arrives, or
 // the call is not available, so a reward can fall back and a new run can start.
 export function placeAd(fields) {
+  if (nativeAdMob()) return nativePlaceAd(fields);
   return new Promise((resolve) => {
     // With ads off, or no Ad Placement API in the page, there is nothing to
     // ask for: the game keeps playing, and the reward falls back.
@@ -311,4 +356,197 @@ function releaseInput() {
       swamp.aimHeld = false;
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Native Capacitor AdMob (iOS and Android only). Everything above this line
+// is the web AdSense path and stays exactly as it was. The plugin object comes
+// from the Capacitor bridge (window.Capacitor.Plugins.AdMob); nothing here is
+// imported from npm, so the served web modules stay dependency-free.
+// ---------------------------------------------------------------------------
+
+let nativeReady = null;
+let nativeShowing = false;
+
+function nativePlatform() {
+  try {
+    const cap = window.Capacitor;
+    return cap && typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'web';
+  } catch {
+    return 'web';
+  }
+}
+
+function nativeUnit(kind) {
+  const ids = nativePlatform() === 'ios' ? ADMOB_IDS.ios : ADMOB_IDS.android;
+  return ids[kind];
+}
+
+function nativeOptions(kind) {
+  return {
+    adId: nativeUnit(kind),
+    isTesting: ADMOB_TESTING,
+    npa: true,
+    immersiveMode: true
+  };
+}
+
+// Consent via Google's UMP flow, then initialize the Mobile Ads SDK. Called on
+// the first ad request, not at boot. Any failure leaves nativeReady null and
+// placeAd resolves with 'other', so a missing or refused ad never blocks the
+// game or the reward.
+function nativeSetup() {
+  if (nativeReady) return nativeReady;
+  const admob = nativeAdMob();
+  if (!admob) return Promise.resolve(false);
+  nativeReady = (async () => {
+    try {
+      if (typeof admob.requestConsentInfo === 'function') {
+        let info = await admob.requestConsentInfo({ tagForUnderAgeOfConsent: UNDER_AGE_OF_CONSENT });
+        if (info && info.isConsentFormAvailable && info.status === 'REQUIRED' && typeof admob.showConsentForm === 'function') {
+          info = await admob.showConsentForm();
+        }
+        if (info && info.canRequestAds === false) return false;
+      }
+      await admob.initialize({
+        initializeForTesting: ADMOB_TESTING,
+        tagForChildDirectedTreatment: CHILD_DIRECTED,
+        tagForUnderAgeOfConsent: UNDER_AGE_OF_CONSENT
+      });
+      return true;
+    } catch {
+      nativeReady = null;
+      return false;
+    }
+  })();
+  return nativeReady;
+}
+
+function syncNativeAdSound() {
+  const admob = nativeAdMob();
+  if (!admob || typeof admob.setApplicationMuted !== 'function') return;
+  try {
+    admob.setApplicationMuted({ muted: isMuted() });
+  } catch {
+    // Sound state is only a hint to the SDK.
+  }
+}
+
+// Subscribes to dismissal/failure events for one full-screen ad, then starts
+// it. Resolves with true once the ad has closed or failed to show, or false on
+// a short ceiling so a lost event can never leave the game paused forever.
+async function nativeRunAndWait(admob, events, start) {
+  let closed = false;
+  let wake = null;
+  const signal = () => {
+    closed = true;
+    if (wake) wake();
+  };
+  const handles = [];
+  for (const name of events) {
+    try {
+      if (typeof admob.addListener === 'function') {
+        const p = admob.addListener(name, signal);
+        const h = p && typeof p.then === 'function' ? await p : p;
+        if (closed) {
+          if (h && typeof h.remove === 'function') {
+            try { const r = h.remove(); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch {}
+          }
+        } else if (h) {
+          handles.push(h);
+        }
+      }
+    } catch {
+      // Without listeners the show promise and the ceiling still settle it.
+    }
+  }
+  let started;
+  try {
+    started = await start();
+  } catch (err) {
+    for (const h of handles) {
+      try { h.remove(); } catch {}
+    }
+    throw err;
+  }
+  if (!closed) {
+    await new Promise((resolve) => {
+      wake = resolve;
+      setTimeout(resolve, 120000);
+    });
+  }
+  for (const h of handles) {
+    try { h.remove(); } catch {}
+  }
+  return started;
+}
+
+function nativePlaceAd(fields) {
+  return new Promise((resolve) => {
+    const admob = nativeAdMob();
+    if (!admob || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      resolve({ breakStatus: 'other' });
+      return;
+    }
+    const rewarded = fields && fields.type === 'reward';
+    breaks += 1;
+    let holding = false;
+    let done = false;
+    const finish = (status) => {
+      if (done) return;
+      done = true;
+      if (holding) {
+        holding = false;
+        releaseGame();
+      }
+      nativeShowing = false;
+      breaks = Math.max(0, breaks - 1);
+      resolve({ breakStatus: status });
+    };
+    nativeSetup()
+      .then(async (ready) => {
+        if (!ready || nativeShowing) {
+          finish('other');
+          return;
+        }
+        nativeShowing = true;
+        holding = true;
+        holdGame();
+        if (rewarded) {
+          let status = 'viewed';
+          try {
+            await nativeRunAndWait(
+              admob,
+              ['onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow'],
+              async () => {
+                await admob.prepareRewardVideoAd(nativeOptions('rewarded'));
+                await admob.showRewardVideoAd({ adId: nativeUnit('rewarded') });
+              }
+            );
+          } catch (err) {
+            const code = err && (err.code || err.message) ? String(err.code || err.message) : '';
+            if (code === 'REWARDED_AD_CANCELLED' || /dismissed/i.test(code)) status = 'dismissed';
+            else status = 'error';
+          }
+          finish(status);
+          return;
+        }
+        // Interstitial ("next" at the run summary). Hold the game until the
+        // ad is dismissed, with a ceiling so a lost event cannot freeze it.
+        try {
+          await nativeRunAndWait(
+            admob,
+            ['interstitialAdDismissed', 'interstitialAdFailedToShow'],
+            async () => {
+              await admob.prepareInterstitial(nativeOptions('interstitial'));
+              await admob.showInterstitial({ adId: nativeUnit('interstitial') });
+            }
+          );
+          finish('shown');
+        } catch {
+          finish('error');
+        }
+      })
+      .catch(() => finish('error'));
+  });
 }

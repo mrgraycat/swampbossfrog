@@ -1,0 +1,22 @@
+{
+  "name": "swamp-boss-frog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Swamp Boss Frog — the web game at swampbossfrog.com, packaged for iOS and Android with Capacitor.",
+  "scripts": {
+    "native:build": "node scripts/build-native.mjs",
+    "native:add:ios": "npm run native:build && npx cap add ios && node scripts/configure-native.mjs",
+    "native:add:android": "npm run native:build && npx cap add android && node scripts/configure-native.mjs",
+    "native:configure": "node scripts/configure-native.mjs",
+    "native:sync": "npm run native:build && npx cap sync && node scripts/configure-native.mjs",
+    "native:open:ios": "npm run native:build && npx cap sync ios && npx cap open ios",
+    "native:open:android": "npm run native:build && npx cap sync android && npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^9.1.2",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  }
+}

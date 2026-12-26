@@ -12,7 +12,11 @@
 <link rel="canonical" href="https://swampbossfrog.com/">
 <script>
   try {
-    if (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {
+    if (
+      navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())
+    ) {
       document.documentElement.classList.add('pwa-standalone');
     }
   } catch (e) {
