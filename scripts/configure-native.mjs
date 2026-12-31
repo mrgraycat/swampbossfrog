@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const IOS_APP_ID = 'ca-app-pub-5050433542107774~6192374682';
 const ANDROID_APP_ID = 'ca-app-pub-5050433542107774~3489831904';
+const IOS_SKADNETWORK = 'cstr6suwn9.skadnetwork';
 
 const ICON_PATH = join(root, 'assets/icon.png');
 // The adaptive icon's background, the game's own deep swamp green.
@@ -51,13 +52,27 @@ async function patchIos() {
   const buf = await readIfPresent(plist);
   if (buf === null) return;
   let text = buf.toString('utf8');
+  const added = [];
+  let extra = '';
   if (!/<key>GADApplicationIdentifier<\/key>/.test(text)) {
-    text = text.replace(
-      /<\/dict>\s*<\/plist>\s*$/,
-      `\t<key>GADIsAdManagerApp</key>\n\t<true/>\n\t<key>GADApplicationIdentifier</key>\n\t<string>${IOS_APP_ID}</string>\n</dict>\n</plist>\n`
-    );
+    extra += `\t<key>GADIsAdManagerApp</key>\n\t<true/>\n\t<key>GADApplicationIdentifier</key>\n\t<string>${IOS_APP_ID}</string>\n`;
+    added.push('GADApplicationIdentifier');
+  }
+  // Google's SKAdNetwork ID, for ad attribution and bidding on iOS.
+  if (!/<key>SKAdNetworkItems<\/key>/.test(text)) {
+    extra += `\t<key>SKAdNetworkItems</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>SKAdNetworkIdentifier</key>\n\t\t\t<string>${IOS_SKADNETWORK}</string>\n\t\t</dict>\n\t</array>\n`;
+    added.push('SKAdNetworkItems');
+  }
+  // The app ships no encryption of its own, so App Store Connect stops asking
+  // the export compliance question on every build.
+  if (!/<key>ITSAppUsesNonExemptEncryption<\/key>/.test(text)) {
+    extra += '\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n';
+    added.push('ITSAppUsesNonExemptEncryption');
+  }
+  if (extra) {
+    text = text.replace(/<\/dict>\s*<\/plist>\s*$/, `${extra}</dict>\n</plist>\n`);
     await writeFile(plist, text);
-    console.log('patched ios/App/App/Info.plist with GADApplicationIdentifier');
+    console.log(`patched ios/App/App/Info.plist with ${added.join(', ')}`);
   }
 }
 

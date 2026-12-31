@@ -25,6 +25,9 @@
 // AdMob application IDs (native builds only — the web site keeps AdSense)
 //   iOS     Info.plist            GADApplicationIdentifier = ca-app-pub-5050433542107774~6192374682
 //   Android strings.xml/Manifest  com.google.android.gms.ads.APPLICATION_ID = ca-app-pub-5050433542107774~3489831904
+// The same configure step also adds Google's SKAdNetwork identifier and
+// ITSAppUsesNonExemptEncryption = false to Info.plist, so App Store Connect
+// does not ask the export compliance question on every build.
 //
 // Ad unit IDs are in src/ads.js next to the existing AdSense ones. ADMOB_TESTING
 // is true there: test builds pass isTesting and npa (non-personalized ads), so
@@ -74,3 +77,4 @@
 // id com.swampbossfrog.app), the privacy labels / Data Safety form (the app
 // shows ads and uses the Google Mobile Ads SDK), the content rating, and the
 // closed test with 12 testers for 14 days that new personal Play accounts need.
+// docs/store-listing.md has the copy and answers ready to paste for both.
