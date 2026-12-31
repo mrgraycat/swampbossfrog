@@ -4,7 +4,7 @@
   "webDir": "dist",
   "backgroundColor": "#011710",
   "zoomEnabled": false,
-  "loggingBehavior": "debug",
+  "loggingBehavior": "none",
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false,
